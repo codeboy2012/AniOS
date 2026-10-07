@@ -30,10 +30,11 @@ jobs:
 
       - name: Upload GoNativeCore source for audit (temporary)
         run: |
-          SRC="$HOME/spm-checkouts/registry/downloads/median/go-native-core/3.0.14"
-          du -sh "$SRC" || true
-          find "$SRC" -type f | head -100 || true
-          tar -czf gonative-core-src.tar.gz -C "$HOME/spm-checkouts/registry/downloads/median" go-native-core || true
+          find "$HOME/spm-checkouts/checkouts" -maxdepth 1 -type d || true
+          CHECKOUT="$HOME/spm-checkouts/checkouts/median.go-native-core"
+          du -sh "$CHECKOUT" || true
+          find "$CHECKOUT" -name "*.swift" | head -80 || true
+          tar -czf gonative-core-src.tar.gz -C "$HOME/spm-checkouts/checkouts" median.go-native-core || true
 
       - name: Upload audit artifact (temporary)
         uses: actions/upload-artifact@v4
@@ -84,6 +85,9 @@ jobs:
           test -d "$APP" || { echo "missing $APP"; exit 1; }
           echo '--- Info.plist ---'
           plutil -p "$APP/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleDisplayName|CFBundleName|CFBundleShortVersionString|CFBundleVersion|CFBundleExecutable|MinimumOSVersion'
+          BID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          if [ "$BID" != "com.ani.pm.ios" ]; then echo "::error::Unexpected CFBundleIdentifier: $BID"; exit 1; fi
+          echo 'bundle identifier verified: com.ani.pm.ios'
           echo '--- executable ---'
           EXEC="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")"
           test -x "$APP/$EXEC" || { echo 'missing executable'; exit 1; }
