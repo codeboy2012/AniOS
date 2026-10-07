@@ -81,34 +81,25 @@ static const NSTimeInterval kCooldownSeconds = 120.0;    // mutes popup creation
     }
 
     // 2. User-gesture window creation is legitimate (e.g. a link the user
-    //    tapped that opens a new tab). Rate limits still apply to prevent a
-    //    runaway page from stacking windows on repeated taps.
+    //    tapped that opens a new tab). The rolling rate limit and the loop
+    //    cooldown apply: a page that floods window.open gets its window
+    //    creation muted (see recordDecision), so repeated taps cannot stack
+    //    arbitrary third-party windows.
     if (isUserGesture) {
         [self pruneRollingWindow:now];
-        if ((NSInteger)self.recentPopupTimestamps.count >= kMaxPopupsPerWindow && [self isMuted:now]) {
+        BOOL overRate = (NSInteger)self.recentPopupTimestamps.count >= kMaxPopupsPerWindow;
+        if (overRate || [self isMuted:now]) {
             return LEANPopupDecisionBlock;
         }
         return LEANPopupDecisionAllowNewWindow;
     }
 
     // 3. From here on: script-initiated (no user gesture) third-party
-    //    requests — the classic popup pattern.
-    if ([self isMuted:now]) {
-        return LEANPopupDecisionBlock;
-    }
-
-    [self pruneRollingWindow:now];
-    if ((NSInteger)self.recentPopupTimestamps.count >= kMaxPopupsPerWindow) {
-        return LEANPopupDecisionBlock;
-    }
-
-    // 4. A single script popup attempt from the main page is allowed as a
-    //    new window (some legitimate flows use window.open sparingly);
-    //    everything beyond the first within the rolling window is blocked.
-    if (self.recentPopupTimestamps.count == 0) {
-        return LEANPopupDecisionAllowNewWindow;
-    }
-
+    //    requests — the classic popunder pattern (e.g. ani.pm's
+    //    d318g…cloudfront.net/?zapgd loader). Always suppressed: window.open
+    //    returns null to the page, no window is created, playback and
+    //    in-page navigation are unaffected. Legitimate new-window flows on
+    //    a first-party page are covered by the RedirectInPage path above.
     return LEANPopupDecisionBlock;
 }
 
@@ -126,6 +117,9 @@ static const NSTimeInterval kCooldownSeconds = 120.0;    // mutes popup creation
         self.blockedTotal++;
         self.consecutiveBlockedCount++;
         if (self.consecutiveBlockedCount >= kMaxConsecutiveBlocked) {
+            // Loop hardening: a page hammering window.open gets its script
+            // popup window rate-limited as well, so even user-gesture
+            // windows from that page stop opening during cooldown.
             self.mutedUntil = [NSDate dateWithTimeIntervalSinceNow:kCooldownSeconds];
             self.consecutiveBlockedCount = 0;
         }

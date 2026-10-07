@@ -86,14 +86,15 @@
     XCTAssertEqual([[LEANPopupGuard shared] decisionForRequestURL:thirdParty isUserGesture:YES initiatorURL:[NSURL URLWithString:@"https://ani.pm/"]],
                    LEANPopupDecisionAllowNewWindow);
 
-    // Script-initiated first pop-up attempt: allow once (some flows use
-    // window.open legitimately), then blocked by rate limit.
+    // Script-initiated third-party popups (the popunder pattern) are always
+    // suppressed — window.open returns null to the page; playback and
+    // navigation are unaffected. No free first popup.
     XCTAssertEqual([[LEANPopupGuard shared] decisionForRequestURL:thirdParty isUserGesture:NO initiatorURL:[NSURL URLWithString:@"https://ani.pm/"]],
-                   LEANPopupDecisionAllowNewWindow);
+                   LEANPopupDecisionBlock);
     [[LEANPopupGuard shared] recordDecision:LEANPopupDecisionBlock forRequestURL:thirdParty];
     XCTAssertEqual([[LEANPopupGuard shared] decisionForRequestURL:thirdParty isUserGesture:NO initiatorURL:nil],
                    LEANPopupDecisionBlock,
-                   @"subsequent script popups must be blocked within the rolling window");
+                   @"subsequent script popups must stay blocked");
 
     // First-party script popups redirect into the page, never stack windows.
     XCTAssertEqual([[LEANPopupGuard shared] decisionForRequestURL:firstParty isUserGesture:NO initiatorURL:nil],
@@ -102,27 +103,29 @@
                    LEANPopupDecisionAllowNewWindow);
 }
 
-// Loop protection: after enough blocked attempts, script popups are muted
-// even for the first-attempt-in-window path.
+// Loop hardening: a page hammering window.open gets muted, after which even
+// user-gesture window creation from script stays suppressed during cooldown.
 - (void)test_53_popupLoopCooldown
 {
     NSURL *thirdParty = [NSURL URLWithString:@"https://ads.example.com/popup"];
     LEANPopupGuard *guard = [LEANPopupGuard shared];
-
-    // Burn the rolling window allowance.
-    XCTAssertEqual([guard decisionForRequestURL:thirdParty isUserGesture:NO initiatorURL:nil],
-                   LEANPopupDecisionAllowNewWindow);
-    [guard recordDecision:LEANPopupDecisionBlock forRequestURL:thirdParty];
 
     for (int i = 0; i < 8; i++) {
         XCTAssertEqual([guard decisionForRequestURL:thirdParty isUserGesture:NO initiatorURL:nil],
                        LEANPopupDecisionBlock);
         [guard recordDecision:LEANPopupDecisionBlock forRequestURL:thirdParty];
     }
-    // After cooldown trigger, even a fresh "unlimited" window attempts stays muted.
+    XCTAssertTrue([guard consecutiveBlocked] >= 8 || [guard popupsBlockedTotal] >= 8);
+
+    // After the cooldown trigger, script popups stay blocked everywhere.
     XCTAssertEqual([guard decisionForRequestURL:[NSURL URLWithString:@"https://other.example.com/x"] isUserGesture:NO initiatorURL:nil],
                    LEANPopupDecisionBlock,
-                   @"cooldown must mute further script popup creation");
+                   @"script popups stay muted during cooldown");
+
+    // User-gesture windows are ALSO muted during cooldown (loop hardening).
+    XCTAssertEqual([guard decisionForRequestURL:thirdParty isUserGesture:YES initiatorURL:nil],
+                   LEANPopupDecisionBlock,
+                   @"user-gesture windows must be muted after a popup flood");
     XCTAssertTrue([guard popupsBlockedTotal] >= 9);
 }
 
