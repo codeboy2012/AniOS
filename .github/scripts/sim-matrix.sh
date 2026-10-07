@@ -30,7 +30,7 @@ pick() {
   local pat="$1" excl="$2" line
   line="$(xcrun simctl list devices available | grep -E "$pat" | grep -vE "$excl" | head -n 1)"
   [ -z "$line" ] && return 0
-  PICKED="$(printf '%s' "$line" | sed -E 's/^ +//; s/\s*\([0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\).*$//')"
+  PICKED="$(printf '%s' "$line" | sed -E 's/^ +//; s/[[:space:]]*\([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\).*$//; s/ +$//')"
 }
 
 export TEST_RC=0
