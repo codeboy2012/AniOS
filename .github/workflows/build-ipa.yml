@@ -106,7 +106,7 @@ jobs:
         id: simtest
         run: |
           set -o pipefail
-          "$PWD/.github/scripts/sim-matrix.sh"
+          bash "$PWD/.github/scripts/sim-matrix.sh"
 
       - name: Upload test logs
         uses: actions/upload-artifact@v4
