@@ -265,17 +265,13 @@ static NSInteger _currentWindows = 0;
         self.tabBarBottomConstraint.active = NO;
         self.tabBarBottomConstraint = [self.view.bottomAnchor constraintEqualToAnchor:self.tabBar.bottomAnchor];
         self.tabBarBottomConstraint.active = YES;
-    }        // hidden nav bar
-        if (!appConfig.showNavigationBar && [self isRootWebView]) {
-            UIToolbar *bar = [[UIToolbar alloc] init];
-            if ([appConfig.iosTheme isEqualToString:@"dark"]) {
-                bar.barStyle = UIBarStyleBlack;
-            }
-            // purely visual layer; must not swallow taps in the Dynamic Island strip
-            bar.userInteractionEnabled = NO;
-            self.statusBarBackground = bar;
-            [self.view addSubview:self.statusBarBackground];
-        }
+    }
+    // Note: no native status-bar/nav-bar chrome is created here. The webview
+    // is full-bleed (topGuideConstraint constant 0 when statusBarOverlay is
+    // enabled) and the page draws its own safe-area-aware header via
+    // env(safe-area-inset-top). updateStatusBarBackgroundColor: below only
+    // installs a native layer when the site actually requests a visible
+    // status-bar color/blur via the theme bridge.
     
     [self updateStatusBarBackgroundColor:[UIColor colorNamed:@"statusBarBackgroundColor"] enableBlurEffect:appConfig.iosEnableBlurInStatusBar];
     
@@ -2956,17 +2952,31 @@ static NSInteger _currentWindows = 0;
 - (void)updateStatusBarBackgroundColor:(UIColor *)backgroundColor enableBlurEffect:(BOOL)isBlurEnabled{
     if (!backgroundColor) return;
 
+    // Always tear down previous layers first (including the placeholder from
+    // earlier calls). Safe-area architecture: the default config ships a fully
+    // transparent status-bar color, and the correct full-bleed behavior is to
+    // have NO native layer at all — web content extends under the status
+    // bar / Dynamic Island and paints that region itself. An invisible view
+    // would be dead weight in the hit-test path of the island strip.
+    [self.blurEffectView removeFromSuperview];
+    self.blurEffectView = nil;
+    [self.statusBarBackground removeFromSuperview];
+    self.statusBarBackground = nil;
+
+    CGFloat backgroundAlpha = CGColorGetAlpha(backgroundColor.CGColor);
+    if (backgroundAlpha <= 0.0) {
+        return;
+    }
+
     UIView *background = [[UIView alloc] init];
     background.backgroundColor = backgroundColor;
     // purely visual layer; must not swallow taps in the Dynamic Island strip
     background.userInteractionEnabled = NO;
-    [self.statusBarBackground removeFromSuperview];
     self.statusBarBackground = background;
     [self.view addSubview:self.statusBarBackground];
     
     if (isBlurEnabled) {
         UIBlurEffect *blurEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleLight];
-        [self.blurEffectView removeFromSuperview];
         self.blurEffectView = [[UIVisualEffectView alloc] initWithEffect:blurEffect];
         // visual layer only; let touches fall through to the web content
         self.blurEffectView.userInteractionEnabled = NO;

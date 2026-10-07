@@ -102,33 +102,23 @@ jobs:
             test.log
           if-no-files-found: ignore
 
-      - name: Run AniTests on iPhone Simulator
+      - name: Run AniTests on simulator matrix
         id: simtest
         run: |
           set -o pipefail
-          SIM_NAME="$(xcrun simctl list devices available | awk '/iPhone/ && /\(/' | sed -E 's/^ +//; s/ \(.+//' | head -n 1)"
-          echo "Using simulator: $SIM_NAME"
-          RC=0
-          xcodebuild test \
-            -workspace Ani.xcworkspace \
-            -scheme Ani \
-            -configuration Debug \
-            -destination "platform=iOS Simulator,name=$SIM_NAME" \
-            -derivedDataPath build-test \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            2>&1 | tee test.log | tail -n 40 || RC=$?
-          echo "TEST_RC=$RC" >> "$GITHUB_ENV"
-          exit 0
+          "$PWD/.github/scripts/sim-matrix.sh"
 
-      - name: Upload test log
+      - name: Upload test logs
         uses: actions/upload-artifact@v4
         with:
-          name: test-log
-          path: test.log
+          name: test-logs
+          path: |
+            test.log
+            test-*.log
           if-no-files-found: ignore
 
       - name: Enforce test result
         if: env.TEST_RC != '0'
         run: |
-          echo "::error::AniTests failed with exit code ${TEST_RC} (see test-log artifact)"
+          echo "::error::AniTests failed with exit code ${TEST_RC} (see test-logs artifact)"
           exit 1
