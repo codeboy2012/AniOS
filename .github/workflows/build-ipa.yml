@@ -48,10 +48,21 @@ jobs:
 
       - name: Upload GoNativeCore source for audit (temporary)
         run: |
-          SRC="$HOME/spm-checkouts/registry/downloads/median/go-native-core/3.0.14"
-          du -sh "$SRC" || true
-          find "$SRC" -name "*.swift" | head -120 || true
-          tar -czf gonative-core-src.tar.gz -C "$HOME/spm-checkouts/registry/downloads/median" go-native-core
+          ART="$HOME/spm-checkouts/artifacts"
+          du -sh "$ART" || true
+          find "$ART" -maxdepth 4 -type d || true
+          GNC=$(find "$ART" -name "GoNativeCore.framework" -maxdepth 6 | head -1)
+          echo "framework: $GNC"
+          if [ -n "$GNC" ]; then
+            BIN="$GNC/GoNativeCore"
+            echo '--- swiftinterface files ---'
+            find "$GNC" -name "*.swiftinterface" || true
+            echo '--- suspicious UI/touch symbols in binary ---'
+            strings "$BIN" | grep -iE '^(hitTest|pointInside|userInteractionEnabled|touchesBegan|overlayView|videoOverlay|playerOverlay|blockTouches|GNVideo|GNOverlay)' | sort -u | head -40 || true
+            tar -czf gonative-core-src.tar.gz -C "$ART" .
+          else
+            tar -czf gonative-core-src.tar.gz -C "$HOME/spm-checkouts" artifacts || true
+          fi
 
       - name: Upload audit artifact (temporary)
         uses: actions/upload-artifact@v4

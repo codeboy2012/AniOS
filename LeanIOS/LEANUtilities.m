@@ -510,8 +510,12 @@
     // we are using autolayout, so disable autoresizingmask stuff
     [wv setTranslatesAutoresizingMaskIntoConstraints:NO];
     
-    // disable double-tap that causes page to shift
-    [self removeDoubleTapFromView:wv];
+    // Note: intentionally do NOT strip WebKit-internal double-tap gesture
+    // recognizers from WKWebView/WKContentView (the old
+    // -removeDoubleTapFromView: hack). Double-tap zoom is already prevented
+    // by the injected viewport (user-scalable=no), and removing WKContent
+    // internal recognizers desynchronizes WebKit's gesture arbitration, which
+    // can make taps stop being delivered after media interactions begin.
     
     if ([wv isKindOfClass:NSClassFromString(@"WKWebView")]) {
         WKWebView *webview = (WKWebView*)wv;
@@ -617,22 +621,6 @@
         [webView.configuration.userContentController addUserScript:userScript];
     } else {
         [webView evaluateJavaScript:js completionHandler:nil];
-    }
-}
-
-+(void)removeDoubleTapFromView:(UIView *)view {
-    for (UIView *v in view.subviews) {
-        if (v != view) [self removeDoubleTapFromView:v];
-    }
-    
-    for (UIGestureRecognizer *gestureRecognizer in view.gestureRecognizers) {
-        if ([gestureRecognizer isKindOfClass:[UITapGestureRecognizer class]]) {
-            UITapGestureRecognizer *tapRecognizer = (UITapGestureRecognizer*)gestureRecognizer;
-            if (tapRecognizer.numberOfTouchesRequired == 1 && tapRecognizer.numberOfTapsRequired == 2)
-            {
-                [view removeGestureRecognizer:gestureRecognizer];
-            }
-        }
     }
 }
 
