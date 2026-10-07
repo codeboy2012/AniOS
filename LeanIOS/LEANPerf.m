@@ -35,7 +35,7 @@ static BOOL launchEnded = NO;
     double ms = (CFAbsoluteTimeGetCurrent() - launchStart) * 1000.0;
     NSLog(@"[Perf] milestone %@: +%.0f ms", name, ms);
     os_signpost_id_t spid = os_signpost_id_generate(perfLog);
-    os_signpost_event_emit(perfLog, spid, "%{public}s (+%.0fms)", name.UTF8String ?: "", ms);
+    os_signpost_event_emit(perfLog, spid, "Milestone");
 }
 
 + (void)markLaunchEnd
@@ -44,7 +44,7 @@ static BOOL launchEnded = NO;
     launchEnded = YES;
     double ms = (CFAbsoluteTimeGetCurrent() - launchStart) * 1000.0;
     NSLog(@"[Perf] first page shown: +%.0f ms", ms);
-    os_signpost_interval_end(perfLog, launchIntervalID, "AppLaunch", "%{public}.0fms", ms);
+    os_signpost_interval_end(perfLog, launchIntervalID, "AppLaunch");
 }
 
 @end
