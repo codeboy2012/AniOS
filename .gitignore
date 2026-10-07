@@ -14,3 +14,7 @@ Derived/
 .tuist-cache/
 graph.json
 Extensions/
+
+# macOS resource-fork junk and local Tuist state (not part of the project)
+._*
+.tuist-state/
