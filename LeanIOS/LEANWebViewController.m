@@ -11,6 +11,17 @@
 #import <CoreLocation/CoreLocation.h>
 #import <AVFoundation/AVFoundation.h>
 
+// WKPreferences declares element-fullscreen state read-only in the ObjC
+// header (isElementFullscreenEnabled), but the setter exists on the class
+// (setElementFullscreenEnabled:) and is the documented way to enable the
+// HTML5 Element Fullscreen API in WKWebView (document.fullscreenEnabled /
+// Element.requestFullscreen), which is off by default. Declared here so the
+// shell can enable it for the site's video player; guarded with
+// respondsToSelector at the call site in case a future SDK changes this.
+@interface WKPreferences (ElementFullscreen)
+- (void)setElementFullscreenEnabled:(BOOL)enabled;
+@end
+
 #import "LEANWebViewController.h"
 #import "LEANAppDelegate.h"
 #import "LEANUtilities.h"
@@ -368,7 +379,9 @@ static NSInteger _currentWindows = 0;
     // players that request fullscreen on their container element silently
     // fail without it. Native <video> fullscreen is unaffected. Deployment
     // target (15.5) is above the API's iOS 15.4 introduction.
-    config.preferences.isElementFullscreenEnabled = YES;
+    if ([config.preferences respondsToSelector:@selector(setElementFullscreenEnabled:)]) {
+        [(id)config.preferences setElementFullscreenEnabled:YES];
+    }
     
     WKWebView *wv = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:self.wkWebview.frame configuration:config];
     [LEANUtilities configureWebView:wv];
