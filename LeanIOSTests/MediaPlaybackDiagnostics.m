@@ -349,7 +349,6 @@ static NSString * const kProbeHTML =
     XCTAssertNotNil(contentClass, @"WKContentView not found under app webview");
 
     NSNumber *policy = @(self.webview.configuration.mediaTypesRequiringUserActionForPlayback);
-    NSNumber *controlPolicy = @(control.configuration.mediaTypesRequiringUserActionForPlayback);
 
     // control webview created without any app-side tampering
     WKWebViewConfiguration *cfg = [[NSClassFromString(@"WKWebViewConfiguration") alloc] init];
@@ -357,6 +356,7 @@ static NSString * const kProbeHTML =
     WKWebView *control = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:CGRectZero configuration:cfg];
     NSString *controlClass = nil;
     [self collectContentFacts:control contentClassName:&controlClass recognizers:controlRecognizers];
+    NSNumber *controlPolicy = @(control.configuration.mediaTypesRequiringUserActionForPlayback);
 
     // GoNativeAppConfig state driving the keyboard swizzle machinery
     id swizzleConfigValue = nil;
