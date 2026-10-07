@@ -8,6 +8,13 @@
 //  internals (WKContentView class, gesture recognizers) are untouched, and
 //  records audio-session / media-policy state as evidence.
 //
+//  IMPORTANT: XCTest test methods run ON THE MAIN THREAD. Never block the
+//  main thread waiting for main-queue work (no dispatch_group_wait, no
+//  dispatch_semaphore_wait around dispatch_async(main)). Every assertion in
+//  this file is therefore executed inline, synchronously, on the main thread,
+//  and async app behavior is only observed via polling (waitUntil:) whose
+//  timer also fires on the main runloop.
+//
 
 #import <XCTest/XCTest.h>
 #import <WebKit/WebKit.h>
@@ -23,19 +30,6 @@
 
 #pragma mark - helpers
 
-// Runs block on the main queue and waits for it (deadlock-free regardless of
-// which thread XCTest invokes the test on).
-- (void)onMainSync:(void (^)(void))block
-{
-    dispatch_group_t g = dispatch_group_create();
-    dispatch_group_enter(g);
-    dispatch_async(dispatch_get_main_queue(), ^{
-        block();
-        dispatch_group_leave(g);
-    });
-    dispatch_group_wait(g, DISPATCH_TIME_FOREVER);
-}
-
 - (UIWindow *)keyWindow
 {
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
@@ -50,6 +44,7 @@
 
 - (WKWebView *)firstWebviewInViewHierarchy:(UIView *)root
 {
+    if (root == nil) return nil;
     if ([root isKindOfClass:NSClassFromString(@"WKWebView")] && CGRectGetWidth(root.frame) > 10) {
         return (WKWebView *)root;
     }
@@ -60,8 +55,8 @@
     return nil;
 }
 
-// Poll the main thread until block() returns YES, then fulfill. Never blocks
-// the app's own runloop work.
+// Poll the main runloop until block() returns YES (runs ON the main thread;
+// never blocks it), then fulfill, or give up after `timeout` seconds.
 - (void)waitUntil:(BOOL (^)(void))condition timeout:(NSTimeInterval)timeout fulfill:(XCTestExpectation *)exp
 {
     if (condition()) { [exp fulfill]; return; }
@@ -132,72 +127,25 @@
     return NO;
 }
 
-#pragma mark - tests
-
-// Structural: touches at the center and just under the status bar must reach
-// the web content. This is the direct regression test for the "app untappable
-// while media plays" class of bugs (invisible interactive overlays) and for
-// the old tap-through status-bar-layer fix.
-- (void)test_02_touchesReachWebContent
+// Collect WebKit content-view facts for one webview. Runs inline on the main
+// thread (the caller is already there; WKWebView property access requires it).
+- (void)collectContentFacts:(WKWebView *)webview
+             contentClassName:(NSString **)contentClassName
+                 recognizers:(NSMutableArray<NSString *> *)recognizerDescriptions
 {
-    [self waitForWebviewWithTimeout:30];
-    XCTAssertNotNil(self.window, @"app window must exist");
-    XCTAssertNotNil(self.webview, @"app webview must exist");
-
-    void (^checkPoint)(CGPoint, NSString *) = ^(CGPoint windowPoint, NSString *label) {
-        if (!CGRectContainsPoint(self.window.bounds, windowPoint)) return;
-        __block UIView *hit = nil;
-        [self onMainSync:^{ hit = [self.window hitTest:windowPoint withEvent:nil]; }];
-        XCTAssertNotNil(hit, @"%@: no view receives touches at %@", label, NSStringFromCGPoint(windowPoint));
-        BOOL reachesWeb = [self isDescendant:hit of:self.webview] || hit == self.webview;
-        XCTAssertTrue(reachesWeb,
-            @"%@: touches at %@ are captured by %@ (frame %@) instead of the web content",
-            label, NSStringFromCGPoint(windowPoint), NSStringFromClass(hit.class), NSStringFromCGRect(hit.frame));
-    };
-
-    CGRect frame = self.webview.frame;
-    CGRect windowFrame = [self.webview convertRect:frame toView:self.window];
-    CGPoint center = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMidY(windowFrame));
-    CGPoint nearTop = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMinY(windowFrame) + 12);
-    CGPoint nearBottom = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMaxY(windowFrame) - 12);
-
-    checkPoint(center, @"center");
-    checkPoint(nearTop, @"below status bar / Dynamic Island area");
-    checkPoint(nearBottom, @"above home indicator");
-}
-
-// No interactive, visible view outside the webview's own subtree may
-// materially overlap the web content. This catches any future invisible
-// overlay (loading views, media helpers, splash remnants) that would make
-// the app untappable during playback.
-- (void)test_03_noInteractiveOverlayAboveWebContent
-{
-    [self waitForWebviewWithTimeout:30];
-    XCTAssertNotNil(self.window);
-    XCTAssertNotNil(self.webview);
-
-    CGRect webFrame = [self.webview convertRect:self.webview.bounds toView:self.window];
-    NSMutableArray<NSString *> *offenders = [NSMutableArray array];
-
-    [self onMainSync:^{
-    for (UIView *v in [self descendants:self.window]) {
-        if (v == self.window || [self isDescendant:v of:self.webview] || v == self.webview) continue;
-        if (!v.userInteractionEnabled) continue;
-        if (v.hidden || v.alpha < 0.01) continue;
-        CGRect f = [v convertRect:v.bounds toView:self.window];
-        CGRect inter = CGRectIntersection(f, webFrame);
-        CGFloat area = inter.size.width * inter.size.height;
-        CGFloat webArea = webFrame.size.width * webFrame.size.height;
-        if (area > 0.25 * webArea && [self isAbove:v thanWebview:self.webview inRoot:self.window]) {
-            [offenders addObject:[NSString stringWithFormat:@"%@ frame=%@ alpha=%.2f",
-                NSStringFromClass(v.class), NSStringFromCGRect(f), v.alpha]];
+    for (UIView *v in webview.scrollView.subviews) {
+        if ([[v.class description] hasPrefix:@"WKContent"]) {
+            *contentClassName = NSStringFromClass(v.class);
+            for (UIGestureRecognizer *gn in v.gestureRecognizers) {
+                [recognizerDescriptions addObject:[NSString stringWithFormat:@"%@ taps=%ld touches=%ld",
+                    NSStringFromClass(gn.class), (long)((UITapGestureRecognizer *)gn).numberOfTapsRequired,
+                    (long)((UITapGestureRecognizer *)gn).numberOfTouchesRequired]];
+            }
         }
     }
-    }];
-
-    XCTAssertTrue(offenders.count == 0,
-        @"interactive views overlap the web content: %@", [offenders componentsJoinedByString:@"; "]);
 }
+
+#pragma mark - tests
 
 // Diagnostics + regression guards for WebKit internals:
 //  - WKContentView must not be class-swizzled (keyboard accessory hack)
@@ -209,45 +157,24 @@
     [self waitForWebviewWithTimeout:30];
     XCTAssertNotNil(self.webview);
 
-    // WKContentView + recognizers
-    __block NSString *contentClass = nil;
-    __block NSMutableArray<NSString *> *appRecognizers = [NSMutableArray array];
-    __block NSMutableArray<NSString *> *controlRecognizers = [NSMutableArray array];
-    __block NSNumber *policy = nil;
-    __block id swizzleConfigValue = nil;
+    // WKContentView + recognizers (inline; we are already on the main thread)
+    NSString *contentClass = nil;
+    NSMutableArray<NSString *> *appRecognizers = [NSMutableArray array];
+    NSMutableArray<NSString *> *controlRecognizers = [NSMutableArray array];
+    [self collectContentFacts:self.webview contentClassName:&contentClass recognizers:appRecognizers];
+    XCTAssertNotNil(contentClass, @"WKContentView not found under app webview");
 
-    dispatch_group_t g = dispatch_group_create();
-    dispatch_group_enter(g);
-    dispatch_async(dispatch_get_main_queue(), ^{
-        for (UIView *v in self.webview.scrollView.subviews) {
-            if ([[v.class description] hasPrefix:@"WKContent"]) {
-                contentClass = NSStringFromClass(v.class);
-                for (UIGestureRecognizer *gn in v.gestureRecognizers) {
-                    [appRecognizers addObject:[NSString stringWithFormat:@"%@ taps=%ld touches=%ld",
-                        NSStringFromClass(gn.class), (long)((UITapGestureRecognizer *)gn).numberOfTapsRequired,
-                        (long)((UITapGestureRecognizer *)gn).numberOfTouchesRequired]];
-                }
-            }
-        }
-        policy = @(self.webview.configuration.mediaTypesRequiringUserActionForPlayback);
+    NSNumber *policy = @(self.webview.configuration.mediaTypesRequiringUserActionForPlayback);
 
-        // control webview created without any app-side tampering
-        WKWebViewConfiguration *cfg = [[NSClassFromString(@"WKWebViewConfiguration") alloc] init];
-        cfg.allowsInlineMediaPlayback = YES;
-        WKWebView *control = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:CGRectZero configuration:cfg];
-        for (UIView *v in control.scrollView.subviews) {
-            if ([[v.class description] hasPrefix:@"WKContent"]) {
-                for (UIGestureRecognizer *gn in v.gestureRecognizers) {
-                    [controlRecognizers addObject:[NSString stringWithFormat:@"%@ taps=%ld touches=%ld",
-                        NSStringFromClass(gn.class), (long)((UITapGestureRecognizer *)gn).numberOfTapsRequired,
-                        (long)((UITapGestureRecognizer *)gn).numberOfTouchesRequired]];
-                }
-            }
-        }
-        dispatch_group_leave(g);
-    });
-    dispatch_group_wait(g, DISPATCH_TIME_FOREVER);
+    // control webview created without any app-side tampering
+    WKWebViewConfiguration *cfg = [[NSClassFromString(@"WKWebViewConfiguration") alloc] init];
+    cfg.allowsInlineMediaPlayback = YES;
+    WKWebView *control = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:CGRectZero configuration:cfg];
+    NSString *controlClass = nil;
+    [self collectContentFacts:control contentClassName:&controlClass recognizers:controlRecognizers];
 
+    // GoNativeAppConfig state driving the keyboard swizzle machinery
+    id swizzleConfigValue = nil;
     Class cfgClass = NSClassFromString(@"GoNativeAppConfig");
     if (cfgClass) {
         id appConfig = [cfgClass performSelector:NSSelectorFromString(@"sharedAppConfig")];
@@ -283,11 +210,72 @@
         hasDoubleTap(appRecognizers), hasDoubleTap(controlRecognizers));
 }
 
+// Structural: touches at the center and just under the status bar must reach
+// the web content. This is the direct regression test for the "app untappable
+// while media plays" class of bugs (invisible interactive overlays) and for
+// the old tap-through status-bar-layer fix.
+- (void)test_02_touchesReachWebContent
+{
+    [self waitForWebviewWithTimeout:30];
+    XCTAssertNotNil(self.window, @"app window must exist");
+    XCTAssertNotNil(self.webview, @"app webview must exist");
+
+    void (^checkPoint)(CGPoint, NSString *) = ^(CGPoint windowPoint, NSString *label) {
+        if (!CGRectContainsPoint(self.window.bounds, windowPoint)) return;
+        UIView *hit = [self.window hitTest:windowPoint withEvent:nil];
+        XCTAssertNotNil(hit, @"%@: no view receives touches at %@", label, NSStringFromCGPoint(windowPoint));
+        BOOL reachesWeb = [self isDescendant:hit of:self.webview] || hit == self.webview;
+        XCTAssertTrue(reachesWeb,
+            @"%@: touches at %@ are captured by %@ (frame %@) instead of the web content",
+            label, NSStringFromCGPoint(windowPoint), NSStringFromClass(hit.class), NSStringFromCGRect(hit.frame));
+    };
+
+    CGRect frame = self.webview.frame;
+    CGRect windowFrame = [self.webview convertRect:frame toView:self.window];
+    CGPoint center = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMidY(windowFrame));
+    CGPoint nearTop = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMinY(windowFrame) + 12);
+    CGPoint nearBottom = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMaxY(windowFrame) - 12);
+
+    checkPoint(center, @"center");
+    checkPoint(nearTop, @"below status bar / Dynamic Island area");
+    checkPoint(nearBottom, @"above home indicator");
+}
+
+// No interactive, visible view outside the webview's own subtree may
+// materially overlap the web content. This catches any future invisible
+// overlay (loading views, media helpers, splash remnants) that would make
+// the app untappable during playback.
+- (void)test_03_noInteractiveOverlayAboveWebContent
+{
+    [self waitForWebviewWithTimeout:30];
+    XCTAssertNotNil(self.window);
+    XCTAssertNotNil(self.webview);
+
+    CGRect webFrameInWindow = [self.webview convertRect:self.webview.bounds toView:self.window];
+    CGFloat webArea = webFrameInWindow.size.width * webFrameInWindow.size.height;
+    NSMutableArray<NSString *> *offenders = [NSMutableArray array];
+
+    for (UIView *v in [self descendants:self.window]) {
+        if (v == self.window || [self isDescendant:v of:self.webview] || v == self.webview) continue;
+        if (!v.userInteractionEnabled) continue;
+        if (v.hidden || v.alpha < 0.01) continue;
+        CGRect f = [v convertRect:v.bounds toView:self.window];
+        CGRect inter = CGRectIntersection(f, webFrameInWindow);
+        CGFloat area = inter.size.width * inter.size.height;
+        if (area > 0.25 * webArea && [self isAbove:v thanWebview:self.webview inRoot:self.window]) {
+            [offenders addObject:[NSString stringWithFormat:@"%@ frame=%@ alpha=%.2f",
+                NSStringFromClass(v.class), NSStringFromCGRect(f), v.alpha]];
+        }
+    }
+
+    XCTAssertTrue(offenders.count == 0,
+        @"interactive views overlap the web content: %@", [offenders componentsJoinedByString:@"; "]);
+}
+
 // Media-element interaction matrix that can be driven without a user:
-// programmatic play/pause/seek/volume/multiple videos + rapid navigation and
-// failed/slow media handling are exercised against the shell's webview; the
-// test asserts the SHELL does not interfere (no native view churn, no
-// interaction state changes) rather than re-testing WebKit itself.
+// programmatic play/pause/seek/volume/multiple videos are exercised against
+// the shell's webview; the test asserts the SHELL does not interfere rather
+// than re-testing WebKit itself.
 - (void)test_04_mediaElementLifecycle_shellDoesNotInterfere
 {
     [self waitForWebviewWithTimeout:30];
@@ -320,14 +308,12 @@
     "});"
     "})();";
 
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [self.webview evaluateJavaScript:js completionHandler:^(id res, NSError *err) {
-            if (err) { result = [NSString stringWithFormat:@"JS error: %@", err.localizedDescription]; }
-            else if ([res isKindOfClass:[NSString class]]) { result = res; }
-            else { result = [NSString stringWithFormat:@"%@", res]; }
-            [exp fulfill];
-        }];
-    });
+    [self.webview evaluateJavaScript:js completionHandler:^(id res, NSError *err) {
+        if (err) { result = [NSString stringWithFormat:@"JS error: %@", err.localizedDescription]; }
+        else if ([res isKindOfClass:[NSString class]]) { result = res; }
+        else { result = [NSString stringWithFormat:@"%@", res]; }
+        [exp fulfill];
+    }];
     [self waitForExpectations:@[exp] timeout:20];
 
     NSLog(@"[MediaDiag] media lifecycle probe: %@", result);
