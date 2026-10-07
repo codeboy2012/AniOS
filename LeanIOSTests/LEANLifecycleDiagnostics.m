@@ -201,7 +201,7 @@ static NSString * const kLifeDiag = @"[LifeDiag]";
 
     NSURL *urlBefore = self.webview.URL;
     NSInteger webviewsBefore = [self countWebviewsInWindow];
-    NSUInteger backEntriesBefore = self.webview.backForwardList.backListCount;
+    NSUInteger backEntriesBefore = self.webview.backForwardList.backList.count;
     int64_t footprintBefore = [self physFootprint];
 
     XCTestExpectation *dwell = [self expectationWithDescription:@"idle dwell"];
@@ -216,7 +216,7 @@ static NSString * const kLifeDiag = @"[LifeDiag]";
     // Note: WKWebView.isLoading also covers subresource streaming (the anime
     // feed's lazy poster images), which is legitimate page behavior — the
     // lifecycle invariants are URL identity and history stability instead.
-    XCTAssertEqual(self.webview.backForwardList.backListCount, backEntriesBefore,
+    XCTAssertEqual(self.webview.backForwardList.backList.count, backEntriesBefore,
         @"idle dwell must not add navigation history entries (a reload chain would)");
     XCTAssertEqual([self countWebviewsInWindow], webviewsBefore,
         @"idle dwell must not create or destroy webviews");
@@ -250,7 +250,7 @@ static NSString * const kLifeDiag = @"[LifeDiag]";
 
     NSURL *urlBefore = self.webview.URL;
     NSInteger webviewsBefore = [self countWebviewsInWindow];
-    NSUInteger backEntriesBefore = self.webview.backForwardList.backListCount;
+    NSUInteger backEntriesBefore = self.webview.backForwardList.backList.count;
 
     for (int cycle = 0; cycle < 3; cycle++) {
         // deactivate (what the system delivers on app-switcher peek) and
@@ -268,7 +268,7 @@ static NSString * const kLifeDiag = @"[LifeDiag]";
     XCTAssertTrue([self.webview.URL isEqual:urlBefore],
         @"activation cycles must not reload the page: %@ -> %@", urlBefore, self.webview.URL);
     XCTAssertTrue(self.webview.superview != nil, @"webview must stay attached across activation cycles");
-    XCTAssertEqual(self.webview.backForwardList.backListCount, backEntriesBefore,
+    XCTAssertEqual(self.webview.backForwardList.backList.count, backEntriesBefore,
         @"activation cycles must not add navigation history entries");
     XCTAssertEqual([self countWebviewsInWindow], webviewsBefore,
         @"activation cycles must not duplicate or destroy webviews");
