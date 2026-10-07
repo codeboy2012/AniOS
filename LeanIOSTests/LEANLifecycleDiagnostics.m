@@ -232,9 +232,26 @@ static NSString * const kLifeDiag = @"[LifeDiag]";
         NSLog(@"%@ idle memory: phys_footprint unavailable on this runner; skipped", kLifeDiag);
     }
 
-    // The poller must STAY stopped after the dwell (no late resurrection).
-    NSTimer *later = [self readyStatusTimer];
-    XCTAssertFalse(later.isValid, @"readyState poller reappeared during idle dwell");
+    // The poller must terminate once the shell is quiescent again. An instant
+    // check races a legitimate SITE-initiated reload (ani.pm's own ad shell
+    // reloads itself; an in-flight main-frame load legitimately has the
+    // poller running), so wait boundedly for quiescence: shell settled AND
+    // no load in flight AND poller stopped. If the poller never stops while
+    // quiescent, this fails — that is the actual regression guard.
+    XCTestExpectation *quiescent = [self expectationWithDescription:@"poller terminated at quiescence"];
+    [self waitUntil:^BOOL{
+        NSTimer *t = [self readyStatusTimer];
+        BOOL settled = self.webview.alpha >= 0.99;
+        BOOL idle = !self.webview.isLoading;
+        return settled && idle && t != nil && !t.isValid;
+    } timeout:30 fulfill:quiescent];
+    [self waitForExpectations:@[quiescent] timeout:35];
+    NSTimer *finalTimer = [self readyStatusTimer];
+    if (finalTimer && finalTimer.isValid) {
+        XCTFail(@"readyState poller still running while shell is settled and not loading — idle JS chatter");
+    } else {
+        NSLog(@"%@ poller terminated at quiescence (post-dwell)", kLifeDiag);
+    }
 }
 
 // Repeated activation cycles (the exact notifications the app observes when

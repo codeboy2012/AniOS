@@ -115,18 +115,21 @@
                        LEANPopupDecisionBlock);
         [guard recordDecision:LEANPopupDecisionBlock forRequestURL:thirdParty];
     }
-    XCTAssertTrue([guard consecutiveBlocked] >= 8 || [guard popupsBlockedTotal] >= 8);
+    // 8 consecutive blocks reached the cooldown trigger.
+    XCTAssertEqual([guard popupsBlockedTotal], 8);
 
     // After the cooldown trigger, script popups stay blocked everywhere.
     XCTAssertEqual([guard decisionForRequestURL:[NSURL URLWithString:@"https://other.example.com/x"] isUserGesture:NO initiatorURL:nil],
                    LEANPopupDecisionBlock,
                    @"script popups stay muted during cooldown");
+    [guard recordDecision:LEANPopupDecisionBlock forRequestURL:thirdParty];
 
     // User-gesture windows are ALSO muted during cooldown (loop hardening).
     XCTAssertEqual([guard decisionForRequestURL:thirdParty isUserGesture:YES initiatorURL:nil],
                    LEANPopupDecisionBlock,
                    @"user-gesture windows must be muted after a popup flood");
-    XCTAssertTrue([guard popupsBlockedTotal] >= 9);
+    [guard recordDecision:LEANPopupDecisionBlock forRequestURL:thirdParty];
+    XCTAssertEqual([guard popupsBlockedTotal], 10, @"every recorded block must count toward the total");
 }
 
 // Settings round-trip through persisted defaults.
