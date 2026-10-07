@@ -54,6 +54,8 @@
 #import "GNFileWriterSharer.h"
 #import "GNConfigPreferences.h"
 #import "GNBackgroundAudio.h"
+#import "LEANContentBlocker.h"
+#import "LEANPopupGuard.h"
 #import "GonativeIO-Swift.h"
 #import <AppTrackingTransparency/ATTrackingManager.h>
 #import "GNJSBridgeInterface.h"
@@ -2000,6 +2002,11 @@ static NSInteger _currentWindows = 0;
         self.wkWebview.allowsBackForwardNavigationGestures = [GoNativeAppConfig sharedAppConfig].swipeGestures;
         self.fileWriterSharer.webView = newView;
         [self addScriptMessageHandlersInWebView:self.wkWebview];
+        
+        // Native content blocking (ads/trackers/popups rule lists). Toggling
+        // a category later only swaps rule lists on this content controller;
+        // it never reloads the page or touches cookies/storage.
+        [[LEANContentBlocker shared] applyToWebView:self.wkWebview];
     } else {
         return;
     }
@@ -2469,6 +2476,36 @@ static NSInteger _currentWindows = 0;
 }
 
 - (WKWebView*)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures {
+    // Native popup policy (LEANPopupGuard):
+    //  - user-gesture window.open (tapped target=_blank link) → normal new
+    //    window flow (handleNewWindowRequest), rate-limited;
+    //  - first-party script-initiated popups → redirected INTO the existing
+    //    web view (no blank window, no stacking);
+    //  - third-party script-initiated popups → returning nil, which is
+    //    WebKit's clean suppression path: window.open returns null to the
+    //    page, no window object is created, no WebContent process is spawned
+    //    and nothing is ever presented. Loop protection and cooldowns live
+    //    in the guard.
+    BOOL isUserGesture = (navigationAction.navigationType == WKNavigationTypeLinkActivated);
+    NSURL *initiatorURL = navigationAction.sourceFrame.request.URL;
+    LEANPopupDecision decision = [[LEANPopupGuard shared] decisionForRequestURL:navigationAction.request.URL
+                                                                  isUserGesture:isUserGesture
+                                                                   initiatorURL:initiatorURL];
+    [[LEANPopupGuard shared] recordDecision:decision forRequestURL:navigationAction.request.URL];
+    
+    if (decision == LEANPopupDecisionBlock) {
+        NSLog(@"[PopupGuard] blocked script-initiated window to %@", navigationAction.request.URL);
+        return nil;
+    }
+    
+    if (decision == LEANPopupDecisionRedirectInPage) {
+        NSLog(@"[PopupGuard] redirecting first-party popup into the current web view: %@", navigationAction.request.URL);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self loadRequest:navigationAction.request];
+        });
+        return nil;
+    }
+    
     WKWebView *newWebview = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:self.wkWebview.frame configuration:configuration];
     BOOL handled = [self handleNewWindowRequest:navigationAction.request initialWebview:newWebview];
     if (handled) {

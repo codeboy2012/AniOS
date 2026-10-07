@@ -15,6 +15,7 @@
 #import "LEANTabManager.h"
 #import "LEANProfilePicker.h"
 #import "LEANUtilities.h"
+#import "LEANContentBlocker.h"
 #import "GonativeIO-Swift.h"
 @import MedianIcons;
 
@@ -132,6 +133,16 @@
     self.lastUpdatedStatus = status;
     
     self.menuItems = [GoNativeAppConfig sharedAppConfig].menus[status];
+    
+    // Native settings entry (no icon, so groupsHaveIcons layout is unchanged).
+    // Tap is intercepted in didSelectRowAtIndexPath to present the native
+    // content-blocking toggles panel.
+    if ([self.menuItems isKindOfClass:[NSMutableArray class]]) {
+        [(NSMutableArray *)self.menuItems addObject:@{
+            @"label": @"Content Blocking",
+            @"leanSettings": @YES
+        }];
+    }
     
     // see if any menu items have icons. Used for layout indentation.
     self.groupsHaveIcons = NO;
@@ -315,6 +326,18 @@
         isLogout = [item[@"isLogout"] boolValue];
     }
     
+    // Native content-blocking settings entry.
+    NSDictionary *tappedItem;
+    if (indexPath.row == 0) {
+        tappedItem = self.menuItems[indexPath.section];
+    } else {
+        tappedItem = self.menuItems[indexPath.section][@"subLinks"][indexPath.row - 1];
+    }
+    if ([tappedItem[@"leanSettings"] boolValue]) {
+        [self showContentBlockingSettings];
+        return;
+    }
+    
     if (url == nil) {
         return;
     }
@@ -424,6 +447,40 @@
     }
     
     [self.frostedViewController hideMenuViewController];
+}
+
+#pragma mark - Native content-blocking settings
+
+// Compact native panel with the three blocker toggles. Changes persist via
+// NSUserDefaults through LEANContentBlocker and apply to every live web view
+// immediately (rule lists are swapped; pages are NOT reloaded and
+// cookies/storage are untouched, so login state survives).
+- (void)showContentBlockingSettings
+{
+    LEANContentBlocker *blocker = [LEANContentBlocker shared];
+    
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"Content Blocking", @"Content blocking settings title")
+                                                                   message:NSLocalizedString(@"Blocking is conservative: ani.pm's own API, media and the player are never blocked.", @"Content blocking explainer")
+                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+    
+    void (^toggle)(NSString *, BOOL, void (^)(BOOL)) = ^(NSString *title, BOOL on, void (^setter)(BOOL)) {
+        [sheet addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@: %@", title, on ? @"ON" : @"OFF"]
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *action) {
+            setter(!on);
+        }]];
+    };
+    
+    toggle(@"Ad blocking", [blocker adsEnabled], ^(BOOL v) { [blocker setAdsEnabled:v]; });
+    toggle(@"Tracker blocking", [blocker trackersEnabled], ^(BOOL v) { [blocker setTrackersEnabled:v]; });
+    toggle(@"Popup blocking", [blocker popupsEnabled], ^(BOOL v) { [blocker setPopupsEnabled:v]; });
+    
+    [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"button-done", @"Done") style:UIAlertActionStyleCancel handler:nil]];
+    
+    sheet.popoverPresentationController.sourceView = self.view;
+    sheet.popoverPresentationController.sourceRect = CGRectMake(self.view.bounds.size.width / 2.0, self.view.bounds.size.height / 2.0, 1, 1);
+    
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 @end
 
