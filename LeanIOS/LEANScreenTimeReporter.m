@@ -42,6 +42,10 @@ static NSString * const kDefaultsKeyAttributionAdoption = @"LEANScreenTimeAttrib
     NSArray<NSLayoutConstraint *> *_shieldConstraints;
 }
 
+// Both accessors are implemented manually, so the backing ivar must be
+// synthesized explicitly.
+@synthesize attributionAdoptionEnabled = _attributionAdoptionEnabled;
+
 #pragma mark - Class plumbing
 
 + (LEANScreenTimeReporter *)sharedReporter
