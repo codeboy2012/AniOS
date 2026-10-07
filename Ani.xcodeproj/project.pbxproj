@@ -75,6 +75,7 @@
 		D4E5F6A7B8C9D0E1F2A3B4C5 /* LEANPerformanceDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = E5F6A7B8C9D0E1F2A3B4C5D6 /* LEANPerformanceDiagnostics.m */; };
 		F7A9C1E3B5D7F9A1C3E5B7D9 /* WKWebViewCompatibilityDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = A8C0E2B4D6F8A0C2E4B6D8F0 /* WKWebViewCompatibilityDiagnostics.m */; };
 A1B2C3D4E5F60718293A4B /* LEANSafeAreaDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F60718293A4B5C6D /* LEANSafeAreaDiagnostics.m */; };
+D1E2F3A4B5C6D7E8F9012345 /* LEANLifecycleDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = D2E3F4A5B6C7D8E9F0123456 /* LEANLifecycleDiagnostics.m */; };
 		A4D42ADC40C10F35C3937AE3 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4D2BD2925464D2606FD4A8A7 /* Main.storyboard */; };
 		A55DE6684B53400006EE9179 /* LEANJsCustomCodeExecutor.m in Sources */ = {isa = PBXBuildFile; fileRef = 1ED0D0DDAF9EA82C5DBE7286 /* LEANJsCustomCodeExecutor.m */; };
 		A5BFDDD4249FAC54F1B5E8B2 /* MenuChildIcon.xib in Resources */ = {isa = PBXBuildFile; fileRef = A0A42A76E88F7EF616E576E4 /* MenuChildIcon.xib */; };
@@ -185,6 +186,7 @@ A1B2C3D4E5F60718293A4B /* LEANSafeAreaDiagnostics.m in Sources */ = {isa = PBXBu
 		E5F6A7B8C9D0E1F2A3B4C5D6 /* LEANPerformanceDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANPerformanceDiagnostics.m; sourceTree = "<group>"; };
 		A8C0E2B4D6F8A0C2E4B6D8F0 /* WKWebViewCompatibilityDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = WKWebViewCompatibilityDiagnostics.m; sourceTree = "<group>"; };
 B2C3D4E5F60718293A4B5C6D /* LEANSafeAreaDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANSafeAreaDiagnostics.m; sourceTree = "<group>"; };
+D2E3F4A5B6C7D8E9F0123456 /* LEANLifecycleDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANLifecycleDiagnostics.m; sourceTree = "<group>"; };
 		30BE83F281905AFC614E93FB /* LEANAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANAppDelegate.m; sourceTree = "<group>"; };
 		316003BFDF170920C16AFC9D /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hu; path = hu.lproj/Localizable.strings; sourceTree = "<group>"; };
 		33D3E9BA80580B4A270DBAEA /* LEANPDFManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANPDFManager.m; sourceTree = "<group>"; };
@@ -365,6 +367,7 @@ B2C3D4E5F60718293A4B5C6D /* LEANSafeAreaDiagnostics.m */ = {isa = PBXFileReferen
 				E5F6A7B8C9D0E1F2A3B4C5D6 /* LEANPerformanceDiagnostics.m */,
 				A8C0E2B4D6F8A0C2E4B6D8F0 /* WKWebViewCompatibilityDiagnostics.m */,
 				B2C3D4E5F60718293A4B5C6D /* LEANSafeAreaDiagnostics.m */,
+				D2E3F4A5B6C7D8E9F0123456 /* LEANLifecycleDiagnostics.m */,
 				3A6D62CCDB02218934C17663 /* MedianIOSTests-Info.plist */,
 			);
 			path = LeanIOSTests;
@@ -690,6 +693,7 @@ B2C3D4E5F60718293A4B5C6D /* LEANSafeAreaDiagnostics.m */ = {isa = PBXFileReferen
 				D4E5F6A7B8C9D0E1F2A3B4C5 /* LEANPerformanceDiagnostics.m in Sources */,
 				F7A9C1E3B5D7F9A1C3E5B7D9 /* WKWebViewCompatibilityDiagnostics.m in Sources */,
 				A1B2C3D4E5F60718293A4B /* LEANSafeAreaDiagnostics.m in Sources */,
+				D1E2F3A4B5C6D7E8F9012345 /* LEANLifecycleDiagnostics.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

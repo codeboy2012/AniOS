@@ -435,6 +435,7 @@ static NSInteger _currentWindows = 0;
     if (self.wkWebview) {
         @try {
             [self.wkWebview removeObserver:self forKeyPath:@"URL"];
+            [self.wkWebview removeObserver:self forKeyPath:@"title"];
             [self.wkWebview removeObserver:self forKeyPath:@"canGoBack"];
             [self.wkWebview removeObserver:self forKeyPath:@"canGoForward"];
         }
@@ -455,6 +456,11 @@ static NSInteger _currentWindows = 0;
     }
     else if ([name isEqualToString:UIApplicationDidBecomeActiveNotification]) {
         [self retryFailedPage];
+        // Lifecycle quiescence: reconcile the readyState polling timer with
+        // reality after any suspension. Restarts it when a load was in flight
+        // when the app went inactive (the timer was not created then), and
+        // kills a leftover timer whose document finished while suspended.
+        [self restartReadyStatusTimerIfLoading];
     }
     else if ([name isEqualToString:kReachabilityChangedNotification]) {
         [self retryFailedPage];
@@ -1960,9 +1966,12 @@ static NSInteger _currentWindows = 0;
         oldView = self.wkWebview;
         [self removeScriptMessageHandlersInWebView:self.wkWebview];
         
-        // remove KVO
+        // remove KVO (all four keys — title included; a stale title observer
+        // on a pool-owned webview outliving this VC would crash on the next
+        // title mutation)
         @try {
             [oldView removeObserver:self forKeyPath:@"URL"];
+            [oldView removeObserver:self forKeyPath:@"title"];
             [oldView removeObserver:self forKeyPath:@"canGoBack"];
             [oldView removeObserver:self forKeyPath:@"canGoForward"];
         }
@@ -2095,11 +2104,21 @@ static NSInteger _currentWindows = 0;
         [self.customActionButton setEnabled:NO];
         
         [self.timer invalidate];
+        self.timer = nil;
         // 0.2s keeps the show-webview latency imperceptible while cutting the
-        // readyState bridge chatter from 20 to 5 evaluations per second
-        self.timer = [NSTimer timerWithTimeInterval:0.2 target:self selector:@selector(checkReadyStatus) userInfo:nil repeats:YES];
-        [self.timer setTolerance:0.05];
-        [[NSRunLoop mainRunLoop] addTimer:self.timer forMode:NSDefaultRunLoopMode];
+        // readyState bridge chatter from 20 to 5 evaluations per second.
+        // Lifecycle guard: the timer only runs while the app is active. In the
+        // background the web view process is suspended, every fire would queue
+        // a JS evaluation that cannot execute until foregrounding, and the
+        // timer itself would keep the main run loop waking the process —
+        // wasted CPU/battery for an invisible UI. didBecomeActive restarts it
+        // via restartReadyStatusTimerIfLoading, and a repeat timer survives
+        // backgrounding merely by not being invalidated here.
+        if ([UIApplication sharedApplication].applicationState == UIApplicationStateActive) {
+            self.timer = [NSTimer timerWithTimeInterval:0.2 target:self selector:@selector(checkReadyStatus) userInfo:nil repeats:YES];
+            [self.timer setTolerance:0.05];
+            [[NSRunLoop mainRunLoop] addTimer:self.timer forMode:NSDefaultRunLoopMode];
+        }
         
         // remove share button
         if (self.shareButton) {
@@ -2112,6 +2131,43 @@ static NSInteger _currentWindows = 0;
         
         [self updateViewBackgroundColor];
     });
+}
+
+// The readyState polling timer only exists while a main-frame document is
+// loading AND the app is active. Called when the app becomes active again:
+// (a) restarts the timer when a load was in flight when the app went to the
+// background (didStartLoad skipped creating it then); (b) cleans up when a
+// load finished/failed while the app was suspended — the cycle's showWebview
+// already ran (schedule from hideWebview / 10s failsafe), so a leftover timer
+// here would be polling a finished page forever. Safe to call any time.
+- (void)restartReadyStatusTimerIfLoading
+{
+    if ([UIApplication sharedApplication].applicationState != UIApplicationStateActive) return;
+    
+    if (self.wkWebview == nil) {
+        if (self.timer) {
+            [self.timer invalidate];
+            self.timer = nil;
+        }
+        return;
+    }
+    
+    if (self.wkWebview.isLoading) {
+        // A load is in flight; make sure the readyState poller is running.
+        // (didStartLoad skips timer creation while in the background.)
+        if (!self.timer) {
+            self.timer = [NSTimer timerWithTimeInterval:0.2 target:self selector:@selector(checkReadyStatus) userInfo:nil repeats:YES];
+            [self.timer setTolerance:0.05];
+            [[NSRunLoop mainRunLoop] addTimer:self.timer forMode:NSDefaultRunLoopMode];
+        }
+    }
+    else if (self.timer) {
+        // The load finished or failed while the app was suspended; the cycle's
+        // showWebview already ran. A leftover timer would poll a finished page
+        // forever.
+        [self.timer invalidate];
+        self.timer = nil;
+    }
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
@@ -2588,6 +2644,14 @@ static NSInteger _currentWindows = 0;
 
 - (void)didFailLoadWithError:(NSError*)error isProvisional:(BOOL)isProvisional
 {
+    // Terminal navigation event: the readyState polling timer started by
+    // didStartLoad will never fire a useful result after a failed navigation —
+    // the next didStartLoad restarts it. Leaving it running would keep polling
+    // document.readyState (JS round-trips at 5/s) against a dead navigation.
+    [self.timer invalidate];
+    self.timer = nil;
+    [self.loadingSpinnerManager stopAnimation];
+    
     // show webview unless navigation was canceled, which is most likely due to a different page being requested
     if (![error.domain isEqualToString:NSURLErrorDomain] || error.code != NSURLErrorCancelled) {
         [self showWebview];
