@@ -20,8 +20,8 @@ import GoNativeCore
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
         let rootWindow: UIWindow? = scene?.keyWindow ?? scene?.windows.first
-        guard let rootViewController = rootWindow?.rootViewController as? LEANRootViewController,
-              let navigationController = rootViewController.contentViewController as? UINavigationController {
+        if let rootViewController = rootWindow?.rootViewController as? LEANRootViewController,
+           let navigationController = rootViewController.contentViewController as? UINavigationController {
             var viewControllers = navigationController.viewControllers
             let removeTillIndex = LEANWebViewController.currentWindows - appConfig.maxWindows
             viewControllers.removeSubrange(1...removeTillIndex)
