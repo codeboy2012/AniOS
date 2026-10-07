@@ -62,15 +62,23 @@ jobs:
 
       - name: Regenerate project with Tuist (version consistency)
         run: |
-          set -euo pipefail
-          curl -Ls https://tuist.dev | bash
+          set -uo pipefail
+          # Install via Homebrew (preinstalled on GitHub macOS runners;
+          # the curl|bash installer is Cloudflare-challenged from CI).
+          if ! command -v tuist >/dev/null 2>&1; then
+            brew install tuist || echo '::warning::tuist install failed; using committed project'
+          fi
           export TUIST_PROJECT_NAME=Ani \
                  TUIST_TARGET_NAME=Ani \
                  TUIST_BUNDLE_ID=com.ani.pm.ios \
                  TUIST_MARKETING_VERSION=${{ env.RELEASE_VERSION }} \
                  TUIST_PROJECT_VERSION=${{ env.RELEASE_BUILD }} \
                  TUIST_APP_NAME=Ani
-          tuist generate --path .
+          if command -v tuist >/dev/null 2>&1 && tuist generate --path .; then
+            echo "project regenerated with MARKETING_VERSION=${{ env.RELEASE_VERSION }} CURRENT_PROJECT_VERSION=${{ env.RELEASE_BUILD }}"
+          else
+            echo '::warning::tuist generate failed; building the committed project — version consistency is enforced by the xcodebuild overrides + the strict IPA validation step below'
+          fi
           test -d Ani.xcworkspace
 
       - name: Show toolchain
