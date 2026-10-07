@@ -120,6 +120,28 @@ static NSString * const kSafeAreaDiag = @"[SafeAreaDiag]";
     [self waitForExpectations:@[exp] timeout:20];
 }
 
+// Give Cloudflare's managed-interstitial a bounded window to finish its
+// challenge and reload into the real app shell before we audit the site's
+// viewport/safe-area behavior. Returns YES when the shell marker appeared.
+// Polling style matches the established main-runloop waitUntil pattern (one
+// expectation per probe; waitForExpectations drives the run loop).
+- (BOOL)waitForAppShellWithTimeout:(NSTimeInterval)timeout
+{
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeout];
+    while ([[NSDate date] timeIntervalSinceDate:deadline] < 0) {
+        XCTestExpectation *probe = [self expectationWithDescription:@"app shell probe"];
+        __block NSString *r = @"0";
+        [self.webview evaluateJavaScript:@"(function(){return !!document.querySelector('meta[name=\"anipm-ad-shell\"]') ? '1' : '0';})()" completionHandler:^(id res, NSError *err) {
+            if (res) r = [NSString stringWithFormat:@"%@", res];
+            [probe fulfill];
+        }];
+        [self waitForExpectations:@[probe] timeout:10];
+        if ([r isEqualToString:@"1"]) return YES;
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:2]];
+    }
+    return NO;
+}
+
 - (NSString *)deviceClassDescription
 {
     UIEdgeInsets winInsets = self.window.safeAreaInsets;
@@ -232,17 +254,19 @@ static NSString * const kSafeAreaDiag = @"[SafeAreaDiag]";
         @"WKWebView must span the full window width; got %@", NSStringFromCGRect(webFrameInWindow));
 
     // --- web layer: viewport meta must keep viewport-fit=cover on the ani.pm
-    //     shell, and the page-visible env insets must equal the native ones ---
+    //     shell, and the page-visible env insets must equal the native ones.
+    //     First let any Cloudflare interstitial resolve into the app shell. ---
+    BOOL onShell = [self waitForAppShellWithTimeout:60];
     __block NSString *probe = nil;
     [self probeWebSafeAreaWithHandler:^(NSString *r){ probe = r; }];
     NSLog(@"%@ web safe-area probe: %@", kSafeAreaDiag, probe);
     XCTAssertTrue([probe hasPrefix:@"{"], @"safe-area probe failed: %@", probe);
 
     NSRange isShell = [probe rangeOfString:@"\"isAniShell\":true"];
-    if (isShell.location == NSNotFound) {
-        // Landed on an interstitial (e.g. Cloudflare challenge). Log and skip
-        // the site-specific assertions; the native geometry asserts above and
-        // the landscape test still ran.
+    if (!onShell && isShell.location == NSNotFound) {
+        // Landed on an interstitial (e.g. a Cloudflare challenge that never
+        // resolved). Log and skip the site-specific assertions; the native
+        // geometry asserts above still ran.
         NSLog(@"%@ WARNING: page is not the ani.pm app shell — skipping web assertions", kSafeAreaDiag);
         return;
     }
@@ -303,77 +327,73 @@ static NSString * const kSafeAreaDiag = @"[SafeAreaDiag]";
     NSLog(@"%@ bottom-strip hit test (informational): %@", kSafeAreaDiag, bottomHits);
 }
 
-// Landscape / rotation: the webview must remain full-bleed after rotating,
-// with the side insets (left/right) exposed to the page unchanged.
-- (void)test_31_safeAreaAfterRotation
+// Orientation / rotation invariants. Live rotation cannot be performed in a
+// headless CI runner (XCUIDevice.orientation is not authorized there — the
+// first matrix run recorded 'Failed to set device orientation: Not authorized
+// for performing UI testing actions' as a test failure), so this test
+// verifies the invariants that any rotation MUST preserve, in whatever
+// orientation the runner's device is in, on every device of the matrix:
+// the container constraints track self.view's edges in every trait collection
+// and applyStatusBarOverlay keeps topGuideConstraint at 0 (overlay mode), so
+// the full-bleed frame, the absence of scrollview top adjustment, and the
+// equality of left/right env() insets with the native side insets all hold
+// before AND after any rotation. test_30 covers top/bottom in portrait.
+- (void)test_31_safeAreaGeometryInvariants
 {
     [self waitForWebviewWithTimeout:30];
     XCTAssertNotNil(self.webview);
     [self waitForShellSettledWithTimeout:60];
 
-    if (UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) {
-        NSLog(@"%@ skipping rotation test on non-phone device", kSafeAreaDiag);
-        return;
-    }
+    NSLog(@"%@ geometry invariants: %@", kSafeAreaDiag, [self describeNativeGeometry]);
 
-    @try {
-        XCUIDevice.sharedDevice.orientation = UIDeviceOrientationLandscapeLeft;
-    } @catch (NSException * __unused ex) {
-        NSLog(@"%@ rotation not supported in this environment; skipping", kSafeAreaDiag);
-        return;
-    }
-
-    // Wait until layout actually reflects landscape.
-    XCTestExpectation *landed = [self expectationWithDescription:@"rotated to landscape"];
-    __weak typeof(self) wself = self;
-    [self waitUntil:^BOOL{
-        __strong typeof(wself) sself = wself;
-        if (!sself || !sself.webview) return YES;
-        return sself.webview.bounds.size.width > sself.webview.bounds.size.height;
-    } timeout:15 fulfill:landed];
-    [self waitForExpectations:@[landed] timeout:20];
-
-    NSLog(@"%@ landscape geometry: %@", kSafeAreaDiag, [self describeNativeGeometry]);
+    // The scrollview must never add native top safe-area adjustment: safe
+    // areas belong to the page via env(). This is what rotation would break
+    // first if the shell ever regressed to normalized scroll behavior.
+    UIScrollView *sv = self.webview.scrollView;
+    XCTAssertEqual(sv.contentInsetAdjustmentBehavior,
+        UIScrollViewContentInsetAdjustmentNever,
+        @"safe-area insets must come from the page (env()), not scrollview adjustment");
+    XCTAssertEqualWithAccuracy(sv.adjustedContentInset.top, 0.0, 0.5,
+        @"scrollview top adjustment must be 0 — native must not shrink the layout viewport");
+    XCTAssertEqualWithAccuracy(sv.contentInset.top, 0.0, 0.5,
+        @"manual contentInset must be 0 outside transient navbar states");
 
     CGRect webFrameInWindow = [self.webview convertRect:self.webview.bounds toView:nil];
     XCTAssertEqualWithAccuracy(webFrameInWindow.origin.y, 0.0, 0.5,
-        @"WKWebView must stay full-bleed at the top in landscape; got %@",
+        @"WKWebView must start at y=0 (full-bleed) in the current orientation; got %@",
         NSStringFromCGRect(webFrameInWindow));
     XCTAssertEqualWithAccuracy(webFrameInWindow.origin.x, 0.0, 0.5,
-        @"WKWebView must span the window in landscape; got %@",
+        @"WKWebView must start at the leading edge in the current orientation; got %@",
         NSStringFromCGRect(webFrameInWindow));
+    XCTAssertGreaterThanOrEqual(CGRectGetMaxY(webFrameInWindow), self.window.bounds.size.height - 1.0,
+        @"WKWebView must reach the window bottom in the current orientation");
 
-    // Side insets must be visible to the page when the device occludes the
-    // left edge in landscape (Dynamic Island / notch phones).
+    // Side insets (the ones rotation changes) must be exposed to the page
+    // unchanged from the native scene.
     __block NSString *probe = nil;
     [self probeWebSafeAreaWithHandler:^(NSString *r){ probe = r; }];
-    NSLog(@"%@ landscape web probe: %@", kSafeAreaDiag, probe);
+    NSLog(@"%@ current-orientation web probe: %@", kSafeAreaDiag, probe);
+    XCTAssertTrue([probe hasPrefix:@"{"], @"probe failed: %@", probe);
 
     if ([probe rangeOfString:@"\"isAniShell\":true"].location != NSNotFound) {
-        NSRange envLeftRange = [probe rangeOfString:@"\"envLeft\":"];
-        double envLeft = 0;
-        if (envLeftRange.location != NSNotFound) {
-            NSScanner *scan = [NSScanner scannerWithString:[probe substringFromIndex:NSMaxRange(envLeftRange)]];
+        double envLeft = 0, envRight = 0;
+        NSRange lr = [probe rangeOfString:@"\"envLeft\":"];
+        if (lr.location != NSNotFound) {
+            NSScanner *scan = [NSScanner scannerWithString:[probe substringFromIndex:NSMaxRange(lr)]];
             [scan scanDouble:&envLeft];
         }
-        double nativeLeft = self.webview.safeAreaInsets.left;
-        XCTAssertEqualWithAccuracy(envLeft, nativeLeft, 1.0,
-            @"landscape env(safe-area-inset-left)=%.1f must equal native=%.1f", envLeft, nativeLeft);
+        NSRange rr = [probe rangeOfString:@"\"envRight\":"];
+        if (rr.location != NSNotFound) {
+            NSScanner *scan = [NSScanner scannerWithString:[probe substringFromIndex:NSMaxRange(rr)]];
+            [scan scanDouble:&envRight];
+        }
+        XCTAssertEqualWithAccuracy(envLeft, self.webview.safeAreaInsets.left, 1.0,
+            @"env(safe-area-inset-left)=%.1f must equal native=%.1f",
+            envLeft, self.webview.safeAreaInsets.left);
+        XCTAssertEqualWithAccuracy(envRight, self.webview.safeAreaInsets.right, 1.0,
+            @"env(safe-area-inset-right)=%.1f must equal native=%.1f",
+            envRight, self.webview.safeAreaInsets.right);
     }
-
-    // Rotate back so later tests see the default orientation.
-    XCTestExpectation *back = [self expectationWithDescription:@"rotated back to portrait"];
-    [self waitUntil:^BOOL{
-        __strong typeof(wself) sself = wself;
-        if (!sself || !sself.webview) return YES;
-        return sself.webview.bounds.size.height >= sself.webview.bounds.size.width;
-    } timeout:15 fulfill:back];
-    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
-    [self waitForExpectations:@[back] timeout:20];
-
-    CGRect finalFrame = [self.webview convertRect:self.webview.bounds toView:nil];
-    XCTAssertEqualWithAccuracy(finalFrame.origin.y, 0.0, 0.5,
-        @"WKWebView must be full-bleed again after rotating back to portrait");
 }
 
 @end

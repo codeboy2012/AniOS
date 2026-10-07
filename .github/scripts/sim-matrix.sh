@@ -3,15 +3,16 @@
 # Simulator geometry matrix for the Ani shell's safe-area architecture.
 #
 # Runs the full AniTests suite once per device class:
-#   - Dynamic Island phone   (e.g. iPhone 17 Pro / 16 Pro)  top inset = 59pt
+#   - Dynamic Island phone   (e.g. iPhone 17 Pro / 16 Pro)  top inset = 59-62pt
 #   - Notch phone            (e.g. iPhone 15 / 14)          top inset = 47-54pt
 #   - Non-notch phone        (e.g. iPhone SE)               top inset = 20pt
-#   - iPad                   (top inset = 24pt, split-view geometry)
+#   - iPad                   (e.g. iPad Pro 13-inch (M5))   top inset = 24pt
 #
 # Logs per device:  test-<slug>.log   (test.log = copy of the last run)
-# Failure policy:   every device is run; TEST_RC is the first nonzero exit
-#                   code (0 if all green). The workflow's "Enforce test result"
-#                   step fails the job on TEST_RC != 0.
+# Failure policy:   every device is run; the WORKFLOW-level failure signal is
+#                   TEST_RC exported to $GITHUB_ENV (first nonzero suite exit
+#                   code; 0 if all green). The "Enforce test result" step
+#                   fails the job on TEST_RC != 0.
 #
 set -o pipefail
 
@@ -19,12 +20,17 @@ echo "=== available iPhone/iPad simulators ==="
 xcrun simctl list devices available | grep -E "iPhone|iPad" || true
 echo "======================================="
 
+# pick <regex> <exclusion-regex> : first available simulator device whose name
+# matches <regex> and does not match <exclusion-regex>. simctl prints lines
+# like "iPad Pro 13-inch (M5) (B385244C-....) (Shutdown)" — the device name
+# itself may contain parenthesized suffixes, so only the parenthesized UUID
+# (and everything after it) is stripped when deriving the destination name.
+PICKED=""
 pick() {
-  # pick <regex> <exclusion-regex> : first available simulator device whose
-  # name matches <regex> and does not match <exclusion-regex>
   local pat="$1" excl="$2" line
   line="$(xcrun simctl list devices available | grep -E "$pat" | grep -vE "$excl" | head -n 1)"
-  [ -n "$line" ] && printf '%s' "$(printf '%s' "$line" | sed -E 's/^ +//; s/ \(.*//')"
+  [ -z "$line" ] && return 0
+  PICKED="$(printf '%s' "$line" | sed -E 's/^ +//; s/\s*\([0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\).*$//')"
 }
 
 export TEST_RC=0
@@ -51,19 +57,20 @@ run_suite() {
 }
 
 # Every "iPhone ... Pro" from iPhone 14 Pro onward has a Dynamic Island.
-DI="$(pick 'iPhone 1[4-9].*Pro' 'ZZZNOMATCH')"
+pick 'iPhone 1[4-9].*Pro' 'ZZZNOMATCH'; DI="$PICKED"
 echo "Dynamic Island candidate: ${DI}"
 
 # Notch phone: standard (non-Pro, non-SE, non-Plus, non-mini) iPhone.
-NOTCH="$(pick 'iPhone [0-9]' 'Pro|Plus|SE|mini|e \(')"
+pick 'iPhone [0-9]' 'Pro|Plus|SE|mini|e \(|e$'; NOTCH="$PICKED"
 echo "Notch candidate: ${NOTCH}"
 
 # Non-notch phone: iPhone SE (skipped when unavailable).
-SE="$(pick 'iPhone SE' 'ZZZNOMATCH')"
+pick 'iPhone SE' 'ZZZNOMATCH'; SE="$PICKED"
 echo "Non-notch candidate: ${SE}"
 
-# iPad.
-PAD="$(pick 'iPad' 'ZZZNOMATCH')"
+# iPad: any iPad line. The UUID-strip above preserves name-internal suffixes
+# such as "(M5)", so the destination name stays valid for xcodebuild.
+pick 'iPad' 'ZZZNOMATCH'; PAD="$PICKED"
 echo "iPad candidate: ${PAD}"
 
 RAN=0
@@ -81,4 +88,11 @@ fi
 echo ""
 echo "=== matrix summary ==="
 echo "devices run: ${RAN}; first failing rc: ${TEST_RC}"
+
+# Export the matrix result to the workflow environment so the
+# "Enforce test result" step can fail the job on any device failure.
+{
+  echo "TEST_RC=${TEST_RC}"
+} >> "$GITHUB_ENV"
+
 exit 0
