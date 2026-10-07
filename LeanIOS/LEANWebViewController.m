@@ -360,7 +360,7 @@ static NSInteger _currentWindows = 0;
     // silently rejects programmatic unmuted playback (no user gesture),
     // breaking JS-driven playback. Pin the historical default (.none):
     // user-gesture playback is unaffected, JS-driven playback works again.
-    config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypesNone;
+    config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
     
     WKWebView *wv = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:self.wkWebview.frame configuration:config];
     [LEANUtilities configureWebView:wv];
