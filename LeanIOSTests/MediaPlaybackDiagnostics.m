@@ -258,14 +258,29 @@ static NSString * const kProbeHTML =
 
 // Structural check at a window point: the hit view must belong to the web
 // (webview or its subtree).
+//
+// The shell legitimately overlays the webview while a document loads
+// (launch-screen overlay, loading spinner + translucent container) and
+// ani.pm's ad shell can trigger such a load at any moment, so a single
+// instant probe races those transient states. Poll instead: transient
+// overlays clear within seconds and the point becomes web-reachable; a
+// PERMANENT overlay (the bug class this guard exists for) never does and
+// still fails after the deadline, dated with the last observed blocker.
 - (void)assertTouchReachesWebAtPoint:(CGPoint)windowPoint label:(NSString *)label
 {
-    UIView *hit = [self.window hitTest:windowPoint withEvent:nil];
-    XCTAssertNotNil(hit, @"%@: no view receives touches at %@", label, NSStringFromCGPoint(windowPoint));
-    BOOL reachesWeb = [self isDescendant:hit of:self.webview] || hit == self.webview;
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:20];
+    __block UIView *lastHit = nil;
+    while (YES) {
+        lastHit = [self.window hitTest:windowPoint withEvent:nil];
+        if (lastHit && ([self isDescendant:lastHit of:self.webview] || lastHit == self.webview)) break;
+        if ([[NSDate date] timeIntervalSinceDate:deadline] >= 0) break;
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
+    }
+    XCTAssertNotNil(lastHit, @"%@: no view receives touches at %@", label, NSStringFromCGPoint(windowPoint));
+    BOOL reachesWeb = [self isDescendant:lastHit of:self.webview] || lastHit == self.webview;
     XCTAssertTrue(reachesWeb,
-        @"%@: touches at %@ are captured by %@ (frame %@) instead of the web content",
-        label, NSStringFromCGPoint(windowPoint), NSStringFromClass(hit.class), NSStringFromCGRect(hit.frame));
+        @"%@: touches at %@ are captured by %@ (frame %@) instead of the web content (20s poll exhausted)",
+        label, NSStringFromCGPoint(windowPoint), NSStringFromClass(lastHit.class), NSStringFromCGRect(lastHit.frame));
 }
 
 - (void)checkTouchMatrix:(NSString *)label
