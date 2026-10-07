@@ -2152,9 +2152,14 @@ static NSInteger _currentWindows = 0;
         return;
     }
     
-    if (self.wkWebview.isLoading) {
-        // A load is in flight; make sure the readyState poller is running.
-        // (didStartLoad skips timer creation while in the background.)
+    // A load is in flight AND the shell's show-cycle for it has not completed
+    // (hideWebview sets userInteractionEnabled=NO; showWebview restores it).
+    // isLoading alone is NOT sufficient: it also covers subresource streaming
+    // (e.g. lazy feed images), which continues long after the page is shown
+    // and must not resurrect the poller.
+    if (self.wkWebview.isLoading && !self.wkWebview.userInteractionEnabled) {
+        // Make sure the readyState poller is running. (didStartLoad skips
+        // timer creation while in the background.)
         if (!self.timer) {
             self.timer = [NSTimer timerWithTimeInterval:0.2 target:self selector:@selector(checkReadyStatus) userInfo:nil repeats:YES];
             [self.timer setTolerance:0.05];
