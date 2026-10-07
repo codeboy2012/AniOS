@@ -70,6 +70,7 @@
 		989A746BB214D1DAAE8F79EB /* LEANWebViewIntercept.m in Sources */ = {isa = PBXBuildFile; fileRef = C8D682AD6774649472F77034 /* LEANWebViewIntercept.m */; };
 		A21BEAF1B28DC3422022CDA2 /* UIViewController+REFrostedViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0408C6F5F0D10C4CBCEACD9C /* UIViewController+REFrostedViewController.m */; };
 		A3BF65BF08713F8616169A0E /* LeanIOSTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 2C6CB4E44E60DB3924CCF9BD /* LeanIOSTests.m */; };
+		D1A7B2C3D4E5F60718293A4B /* MediaPlaybackDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = C4D5E6F708192A3B4C5D6E7F /* MediaPlaybackDiagnostics.m */; };
 		A4D42ADC40C10F35C3937AE3 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4D2BD2925464D2606FD4A8A7 /* Main.storyboard */; };
 		A55DE6684B53400006EE9179 /* LEANJsCustomCodeExecutor.m in Sources */ = {isa = PBXBuildFile; fileRef = 1ED0D0DDAF9EA82C5DBE7286 /* LEANJsCustomCodeExecutor.m */; };
 		A5BFDDD4249FAC54F1B5E8B2 /* MenuChildIcon.xib in Resources */ = {isa = PBXBuildFile; fileRef = A0A42A76E88F7EF616E576E4 /* MenuChildIcon.xib */; };
@@ -174,6 +175,7 @@
 		2A2A00D2C0025EF2D47A8314 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/System/Library/Frameworks/Security.framework; sourceTree = DEVELOPER_DIR; };
 		2BE1E0DD0ED3179369436222 /* LaunchScreenNav.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreenNav.storyboard; sourceTree = "<group>"; };
 		2C6CB4E44E60DB3924CCF9BD /* LeanIOSTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LeanIOSTests.m; sourceTree = "<group>"; };
+		C4D5E6F708192A3B4C5D6E7F /* MediaPlaybackDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MediaPlaybackDiagnostics.m; sourceTree = "<group>"; };
 		30BE83F281905AFC614E93FB /* LEANAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANAppDelegate.m; sourceTree = "<group>"; };
 		316003BFDF170920C16AFC9D /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hu; path = hu.lproj/Localizable.strings; sourceTree = "<group>"; };
 		33D3E9BA80580B4A270DBAEA /* LEANPDFManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANPDFManager.m; sourceTree = "<group>"; };
@@ -350,6 +352,7 @@
 			isa = PBXGroup;
 			children = (
 				2C6CB4E44E60DB3924CCF9BD /* LeanIOSTests.m */,
+				C4D5E6F708192A3B4C5D6E7F /* MediaPlaybackDiagnostics.m */,
 				3A6D62CCDB02218934C17663 /* MedianIOSTests-Info.plist */,
 			);
 			path = LeanIOSTests;
@@ -669,6 +672,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A3BF65BF08713F8616169A0E /* LeanIOSTests.m in Sources */,
+				D1A7B2C3D4E5F60718293A4B /* MediaPlaybackDiagnostics.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
