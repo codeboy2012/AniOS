@@ -3,6 +3,21 @@ name: Build unsigned IPA
 on:
   push:
     branches: [ main ]
+    paths:
+      # Same set as auto-release.yml: anything that can change the resulting IPA.
+      - 'LeanIOS/**'
+      - 'Ani.xcodeproj/**'
+      - 'Ani.xcworkspace/**'
+      - 'Project.swift'
+      - 'Project.entitlements'
+      - 'Tuist.swift'
+      - 'Workspace.swift'
+      - 'dependencies.json'
+      - 'package.json'
+      - 'Tuist/**'
+      - 'GoogleService-Info.plist'
+      - '.github/scripts/**'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 jobs:
