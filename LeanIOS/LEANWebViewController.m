@@ -252,17 +252,17 @@ static NSInteger _currentWindows = 0;
         self.tabBarBottomConstraint.active = NO;
         self.tabBarBottomConstraint = [self.view.bottomAnchor constraintEqualToAnchor:self.tabBar.bottomAnchor];
         self.tabBarBottomConstraint.active = YES;
-    }
-    
-    // hidden nav bar
-    if (!appConfig.showNavigationBar && [self isRootWebView]) {
-        UIToolbar *bar = [[UIToolbar alloc] init];
-        if ([appConfig.iosTheme isEqualToString:@"dark"]) {
-            bar.barStyle = UIBarStyleBlack;
+    }        // hidden nav bar
+        if (!appConfig.showNavigationBar && [self isRootWebView]) {
+            UIToolbar *bar = [[UIToolbar alloc] init];
+            if ([appConfig.iosTheme isEqualToString:@"dark"]) {
+                bar.barStyle = UIBarStyleBlack;
+            }
+            // purely visual layer; must not swallow taps in the Dynamic Island strip
+            bar.userInteractionEnabled = NO;
+            self.statusBarBackground = bar;
+            [self.view addSubview:self.statusBarBackground];
         }
-        self.statusBarBackground = bar;
-        [self.view addSubview:self.statusBarBackground];
-    }
     
     [self updateStatusBarBackgroundColor:[UIColor colorNamed:@"statusBarBackgroundColor"] enableBlurEffect:appConfig.iosEnableBlurInStatusBar];
     
@@ -2040,8 +2040,10 @@ static NSInteger _currentWindows = 0;
         [self.customActionButton setEnabled:NO];
         
         [self.timer invalidate];
-        self.timer = [NSTimer timerWithTimeInterval:0.05 target:self selector:@selector(checkReadyStatus) userInfo:nil repeats:YES];
-        [self.timer setTolerance:0.02];
+        // 0.2s keeps the show-webview latency imperceptible while cutting the
+        // readyState bridge chatter from 20 to 5 evaluations per second
+        self.timer = [NSTimer timerWithTimeInterval:0.2 target:self selector:@selector(checkReadyStatus) userInfo:nil repeats:YES];
+        [self.timer setTolerance:0.05];
         [[NSRunLoop mainRunLoop] addTimer:self.timer forMode:NSDefaultRunLoopMode];
         
         // remove share button
@@ -2879,6 +2881,8 @@ static NSInteger _currentWindows = 0;
 
     UIView *background = [[UIView alloc] init];
     background.backgroundColor = backgroundColor;
+    // purely visual layer; must not swallow taps in the Dynamic Island strip
+    background.userInteractionEnabled = NO;
     [self.statusBarBackground removeFromSuperview];
     self.statusBarBackground = background;
     [self.view addSubview:self.statusBarBackground];
@@ -2887,6 +2891,8 @@ static NSInteger _currentWindows = 0;
         UIBlurEffect *blurEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleLight];
         [self.blurEffectView removeFromSuperview];
         self.blurEffectView = [[UIVisualEffectView alloc] initWithEffect:blurEffect];
+        // visual layer only; let touches fall through to the web content
+        self.blurEffectView.userInteractionEnabled = NO;
         [self.view addSubview:self.blurEffectView];
     }
 }
