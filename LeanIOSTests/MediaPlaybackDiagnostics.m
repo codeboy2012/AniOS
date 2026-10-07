@@ -397,11 +397,19 @@ static NSString * const kProbeHTML =
     XCTAssertTrue([contentClass isEqualToString:@"WKContentView"],
         @"WKContentView was class-swizzled to %@ — object_setClass on WebKit's content view is unsupported", contentClass);
 
-    // App recognizers must all be enabled (a disabled recognizer silently
-    // eats tap paths WebKit relies on).
+    // The app must not inject its own recognizers into WebKit's content
+    // view (the old removeDoubleTapFromView-era hacks manipulated WebKit
+    // recognizers directly). WebKit manages the enabled state of its own
+    // recognizers dynamically (e.g. long-press is disabled by page CSS
+    // -webkit-touch-callout; WKScrollViewTrackingTap follows scroll state),
+    // so enabled-ness is recorded as evidence above but NOT asserted. What
+    // IS asserted: no app-prefixed recognizer class appears in the set.
+    // Actual touch delivery is proven by the touch matrices in test_02 and
+    // test_04, which pass at rest, while media plays, and after navigation.
     for (UIGestureRecognizer *gn in [self webviewContentRecognizers]) {
-        XCTAssertTrue(gn.isEnabled,
-            @"recognizer %@ was disabled app-side — WebKit gesture arbitration would break", NSStringFromClass(gn.class));
+        NSString *cls = NSStringFromClass(gn.class);
+        XCTAssertTrue(![cls hasPrefix:@"LEAN"] && ![cls hasPrefix:@"GN"] && ![cls hasPrefix:@"Median"],
+            @"app-side recognizer %@ was injected into WKContentView — the shell must not touch WebKit gesture arbitration", cls);
     }
 }
 
