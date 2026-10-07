@@ -16,7 +16,10 @@ import GoNativeCore
             return
         }
         
-        if let rootViewController = UIApplication.shared.windows.first?.rootViewController as? LEANRootViewController,
+        // Scene-based window lookup (UIApplication.windows is deprecated).
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        guard let rootViewController = (scene?.keyWindow ?? scene?.windows.first)?.rootViewController as? LEANRootViewController,
            let navigationController = rootViewController.contentViewController as? UINavigationController {
             var viewControllers = navigationController.viewControllers
             let removeTillIndex = LEANWebViewController.currentWindows - appConfig.maxWindows
