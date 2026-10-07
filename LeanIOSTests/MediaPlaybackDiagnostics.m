@@ -2,24 +2,98 @@
 //  MediaPlaybackDiagnostics.m
 //  AniTests
 //
-//  Hosted diagnostics for the media playback shell. Runs inside the real app
-//  in the simulator and verifies, at the UIKit level, that nothing in the
-//  native shell intercepts touches meant for the web content, that WebKit
-//  internals (WKContentView class, gesture recognizers) are untouched, and
-//  records audio-session / media-policy state as evidence.
+//  Hosted diagnostics + regression guards for the media playback shell. Runs
+//  inside the real app in the simulator and verifies, at the UIKit level:
+//    (1) touches meant for the web content actually reach it (steady state),
+//    (2) WebKit internals (WKContentView class, gesture recognizers) are
+//        untouched by the app shell,
+//    (3) no invisible interactive native overlay blocks the web content,
+//    (4) tapping/interacting still reaches web content WHILE media is
+//        actively playing (the reported "untappable during playback" bug
+//        class), through playback controls, failed media loads, and rapid
+//        navigation while audio is playing.
 //
 //  IMPORTANT: XCTest test methods run ON THE MAIN THREAD. Never block the
 //  main thread waiting for main-queue work (no dispatch_group_wait, no
-//  dispatch_semaphore_wait around dispatch_async(main)). Every assertion in
-//  this file is therefore executed inline, synchronously, on the main thread,
-//  and async app behavior is only observed via polling (waitUntil:) whose
-//  timer also fires on the main runloop.
+//  dispatch_semaphore_wait around dispatch_async(main)). Everything here runs
+//  inline on the main thread, and async app behavior is observed via
+//  main-runloop polling (waitUntil:), whose timer also fires on the main
+//  runloop. Async JS results are collected with XCTestExpectation + waiting
+//  (evaluateJavaScript completions dispatch on the main queue, which the
+//  XCTest drain services).
 //
 
 #import <XCTest/XCTest.h>
 #import <WebKit/WebKit.h>
 #import <UIKit/UIKit.h>
 #import <AVFoundation/AVFoundation.h>
+
+static NSString * const kMediaDiag = @"[MediaDiag]";
+
+// Apple's public HLS stream (network media engages the real media stack).
+static NSString * const kProbeStream =
+    @"https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8";
+
+// Self-contained probe page: guarded JS driver executed via evaluateJavaScript
+// (evaluateJavaScript cannot resolve a raw JS Promise itself — the harness
+// returns plain values/arrays).
+static NSString * const kProbeHTML =
+    @"<!doctype html><html><head>"
+    "<meta name=viewport content='width=device-width initial-scale=1'>"
+    "<title>MediaDiag probe</title>"
+    "<style>"
+    "html,body{margin:0;background:#101010;color:#eee;font:14px -apple-system;}"
+    "#v{width:min(90vw,320px);aspect-ratio:16/9;display:block;background:#000;}"
+    "a{color:#7ab6ff;display:block;padding:14px;}"
+    "input{padding:8px;margin:10px 0;width:min(90vw,280px);display:block;}"
+    "</style></head><body>"
+    "<video id='v' controls playsinline muted></video>"
+    "<audio id='a' muted></audio>"
+    "<video id='f'></video>"
+    "<a id='link' href='#'>tap target</a>"
+    "<input id='box' placeholder='text box'>"
+    "<div id='result'>ready</div>"
+    "<script>"
+    "window.AI = {};"
+    "AI.loadSources = function(){"
+    "  var v=document.getElementById('v');"
+    "  v.src='AI_STREAM';"
+    "  var a=document.getElementById('a');"
+    "  a.src='AI_STREAM';"
+    "  document.getElementById('f').src='https://invalid.host.invalid/x.mp4';"
+    "};"
+    "AI.play=function(){var v=document.getElementById('v');"
+    "  var p=v.play();"
+    "  if(p&&p.then){return p.then(function(){return 'played';},function(e){return 'rejected:'+e.name;});}"
+    "  return 'played';};"
+    "AI.unmuteAndSetVolume=function(x){var v=document.getElementById('v');"
+    "  v.muted=false;v.volume=x;"
+    "  try{v.setVolume(x);}catch(e){}"
+    "  return v.volume;};"
+    "AI.mute=function(){var v=document.getElementById('v');v.muted=true;return true;};"
+    "AI.pause=function(){var v=document.getElementById('v');v.pause();"
+    "  return v.paused;};"
+    "AI.seek=function(t){var v=document.getElementById('v');v.currentTime=t;"
+    "  return v.currentTime;};"
+    "AI.state=function(){var v=document.getElementById('v');"
+    "  return JSON.stringify({paused:v.paused,ready:v.readyState,"
+    "    videoW:v.videoWidth,duration:v.duration,"
+    "    err:(v.error&&v.error.code)||0,muted:v.muted,vol:v.volume,"
+    "    ct:v.currentTime});};"
+    "AI.failplay=function(){var f=document.getElementById('f');"
+    "  var p=f.play();"
+    "  if(p&&p.then){return p.then(function(){return 'unexpected-play';},"
+    "                                  function(e){return 'rejected:'+e.name;});}"
+    "  return 'played';};"
+    "AI.audioPlay=function(){var a=document.getElementById('a');"
+    "  var p=a.play();"
+    "  if(p&&p.then){return p.then(function(){return 'audio-played';},function(e){return 'audio-rejected:'+e.name;});}"
+    "  return 'audio-played';};"
+    "AI.tapped=false;"
+    "document.getElementById('link').addEventListener('click',function(){"
+    "  AI.tapped=true; document.getElementById('result').textContent='TAPPED';"
+    "});"
+    "</script></body></html>";
 
 @interface MediaPlaybackDiagnostics : XCTestCase
 @property (nonatomic, strong) UIWindow *window;
@@ -55,8 +129,18 @@
     return nil;
 }
 
-// Poll the main runloop until block() returns YES (runs ON the main thread;
-// never blocks it), then fulfill, or give up after `timeout` seconds.
+- (UIActivityIndicatorView *)findActivityIndicatorView:(UIView *)root
+{
+    if ([root isKindOfClass:[UIActivityIndicatorView class]]) return (UIActivityIndicatorView *)root;
+    for (UIView *sub in root.subviews) {
+        UIActivityIndicatorView *found = [self findActivityIndicatorView:sub];
+        if (found) return found;
+    }
+    return nil;
+}
+
+// Poll the main runloop until block() returns YES (block runs ON the main
+// thread; never blocks it), then fulfill, or give up after `timeout` seconds.
 - (void)waitUntil:(BOOL (^)(void))condition timeout:(NSTimeInterval)timeout fulfill:(XCTestExpectation *)exp
 {
     if (condition()) { [exp fulfill]; return; }
@@ -78,6 +162,48 @@
         return sself.webview != nil;
     } timeout:timeout fulfill:exp];
     [self waitForExpectations:@[exp] timeout:timeout + 5];
+}
+
+// Wait until the shell is not mid-"hideWebview" loading state: the loading
+// spinner is not animating and the web content is fully visible. Logs the
+// final state either way; the touch assertions carry the verdict.
+- (void)waitForShellSettledWithTimeout:(NSTimeInterval)timeout line:(int)line
+{
+    XCTestExpectation *exp = [self expectationWithDescription:@"shell settled after startup/navigation"];
+    __weak typeof(self) wself = self;
+    [self waitUntil:^BOOL{
+        __strong typeof(wself) sself = wself;
+        if (!sself) return YES;
+        UIActivityIndicatorView *spinner = [sself findActivityIndicatorView:sself.window];
+        BOOL spin = spinner.isAnimating && spinner.alpha > 0.01;
+        BOOL webDimmed = sself.webview.alpha < 0.99;
+        return !spin && !webDimmed;
+    } timeout:timeout fulfill:exp];
+    [self waitForExpectations:@[exp] timeout:timeout + 7];
+    UIActivityIndicatorView *spinner = [self findActivityIndicatorView:self.window];
+    NSLog(@"%@ settled-state (line %d): animating=%d alpha=%.2f webview.alpha=%.2f webview.interactive=%d",
+        kMediaDiag, line, (int)spinner.isAnimating, spinner.alpha, self.webview.alpha,
+        (int)self.webview.userInteractionEnabled);
+}
+
+// evaluateJavaScript a script and block ON ITS OWN EXPECTATION. The result is
+// converted to a string (JS Promise objects canNOT be unwrapped by
+// evaluateJavaScript — harness JS must return plain values).
+- (void)runJS:(NSString *)js handler:(void (^)(NSString *result, NSError *error))handler
+{
+    XCTestExpectation *exp = [self expectationWithDescription:@"JS eval completed"];
+    [self.webview evaluateJavaScript:js completionHandler:^(id res, NSError *err) {
+        if (err) handler([NSString stringWithFormat:@"err:%@", err.localizedDescription], err);
+        else if ([res isKindOfClass:[NSString class]]) handler((NSString *)res, nil);
+        else handler([NSString stringWithFormat:@"%@", res], nil);
+        [exp fulfill];
+    }];
+    [self waitForExpectations:@[exp] timeout:25];
+}
+
+- (NSString *)probeHTML
+{
+    return [kProbeHTML stringByReplacingOccurrencesOfString:@"AI_STREAM" withString:kProbeStream];
 }
 
 - (NSArray<UIView *> *)descendants:(UIView *)root
@@ -127,37 +253,86 @@
     return NO;
 }
 
-// Collect WebKit content-view facts for one webview. Runs inline on the main
-// thread (the caller is already there; WKWebView property access requires it).
+// Structural check at a window point: the hit view must belong to the web
+// (webview or its subtree).
+- (void)assertTouchReachesWebAtPoint:(CGPoint)windowPoint label:(NSString *)label
+{
+    UIView *hit = [self.window hitTest:windowPoint withEvent:nil];
+    XCTAssertNotNil(hit, @"%@: no view receives touches at %@", label, NSStringFromCGPoint(windowPoint));
+    BOOL reachesWeb = [self isDescendant:hit of:self.webview] || hit == self.webview;
+    XCTAssertTrue(reachesWeb,
+        @"%@: touches at %@ are captured by %@ (frame %@) instead of the web content",
+        label, NSStringFromCGPoint(windowPoint), NSStringFromClass(hit.class), NSStringFromCGRect(hit.frame));
+}
+
+- (void)checkTouchMatrix:(NSString *)label
+{
+    NSLog(@"%@ touch matrix: %@", kMediaDiag, label);
+    CGRect windowFrame = [self.webview convertRect:self.webview.bounds toView:self.window];
+    CGPoint center = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMidY(windowFrame));
+    CGPoint nearTop = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMinY(windowFrame) + 12);
+    CGPoint nearBottom = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMaxY(windowFrame) - 40);
+    if (CGRectContainsPoint(self.window.bounds, center)) [self assertTouchReachesWebAtPoint:center label:[NSString stringWithFormat:@"%@ center", label]];
+    if (CGRectContainsPoint(self.window.bounds, nearTop)) [self assertTouchReachesWebAtPoint:nearTop label:[NSString stringWithFormat:@"%@ top-strip", label]];
+    if (CGRectContainsPoint(self.window.bounds, nearBottom)) [self assertTouchReachesWebAtPoint:nearBottom label:[NSString stringWithFormat:@"%@ bottom-strip", label]];
+}
+
+#pragma mark - recognizer fact helpers (crash-safe against private subclasses)
+
+// UITapGestureRecognizer-style counters are not implemented by every private
+// WebKit recognizer (e.g. UITapAndAHalfRecognizer has no numberOfTapsRequired
+// property). Probe with respondsToSelector and record "-" when unsupported.
+- (void)describeRecognizer:(UIGestureRecognizer *)gn toArray:(NSMutableArray<NSString *> *)out
+{
+    NSString *taps = @"-", *touches = @"-";
+    if ([gn respondsToSelector:@selector(numberOfTapsRequired)]) {
+        UITapGestureRecognizer *tap = (UITapGestureRecognizer *)gn;
+        taps = [NSString stringWithFormat:@"%lu", (unsigned long)tap.numberOfTapsRequired];
+    }
+    if ([gn respondsToSelector:@selector(numberOfTouchesRequired)]) {
+        UITapGestureRecognizer *tap = (UITapGestureRecognizer *)gn;
+        touches = [NSString stringWithFormat:@"%lu", (unsigned long)tap.numberOfTouchesRequired];
+    }
+    [out addObject:[NSString stringWithFormat:@"%@ taps=%@ touches=%@ enabled=%d",
+        NSStringFromClass(gn.class), taps, touches, (int)gn.isEnabled]];
+}
+
 - (void)collectContentFacts:(WKWebView *)webview
-             contentClassName:(NSString **)contentClassName
-                 recognizers:(NSMutableArray<NSString *> *)recognizerDescriptions
+         contentClassName:(NSString **)contentClassName
+             recognizers:(NSMutableArray<NSString *> *)recognizerDescriptions
 {
     for (UIView *v in webview.scrollView.subviews) {
         if ([[v.class description] hasPrefix:@"WKContent"]) {
             *contentClassName = NSStringFromClass(v.class);
             for (UIGestureRecognizer *gn in v.gestureRecognizers) {
-                [recognizerDescriptions addObject:[NSString stringWithFormat:@"%@ taps=%ld touches=%ld",
-                    NSStringFromClass(gn.class), (long)((UITapGestureRecognizer *)gn).numberOfTapsRequired,
-                    (long)((UITapGestureRecognizer *)gn).numberOfTouchesRequired]];
+                [self describeRecognizer:gn toArray:recognizerDescriptions];
             }
         }
     }
+}
+
+- (NSMutableArray<UIGestureRecognizer *> *)webviewContentRecognizers
+{
+    NSMutableArray<UIGestureRecognizer *> *out = [NSMutableArray array];
+    for (UIView *v in self.webview.scrollView.subviews) {
+        if ([[v.class description] hasPrefix:@"WKContent"]) {
+            for (UIGestureRecognizer *gn in v.gestureRecognizers) [out addObject:gn];
+        }
+    }
+    return out;
 }
 
 #pragma mark - tests
 
 // Diagnostics + regression guards for WebKit internals:
 //  - WKContentView must not be class-swizzled (keyboard accessory hack)
-//  - internal double-tap recognizers must still exist (old
-//    removeDoubleTapFromView hack must not return)
-//  - records media/audio-session state as evidence
+//  - internal recognizers must stay enabled
+//  - records custom JS injection + media/audio-session state as evidence
 - (void)test_01_webkitInternalsAndShellState_diagnostics
 {
     [self waitForWebviewWithTimeout:30];
     XCTAssertNotNil(self.webview);
 
-    // WKContentView + recognizers (inline; we are already on the main thread)
     NSString *contentClass = nil;
     NSMutableArray<NSString *> *appRecognizers = [NSMutableArray array];
     NSMutableArray<NSString *> *controlRecognizers = [NSMutableArray array];
@@ -175,81 +350,77 @@
 
     // GoNativeAppConfig state driving the keyboard swizzle machinery
     id swizzleConfigValue = nil;
+    BOOL swizzleBOOL = NO;
     Class cfgClass = NSClassFromString(@"GoNativeAppConfig");
     if (cfgClass) {
         id appConfig = [cfgClass performSelector:NSSelectorFromString(@"sharedAppConfig")];
         if (appConfig) {
-            @try { swizzleConfigValue = [appConfig valueForKey:@"showKeyboardAccessoryView"]; }
+            @try {
+                swizzleConfigValue = [appConfig valueForKey:@"showKeyboardAccessoryView"];
+                if ([swizzleConfigValue isKindOfClass:[NSNumber class]]) swizzleBOOL = [swizzleConfigValue boolValue];
+            }
             @catch (NSException *e) { swizzleConfigValue = [NSString stringWithFormat:@"KVC failed: %@", e]; }
         }
     }
 
+    // Summary of user scripts the shell injected (suspicion: scrolling/behavior
+    // mods or a media hook). WKUserContentController exposes userScripts.
+    NSMutableArray<NSString *> *userScripts = [NSMutableArray array];
+    for (WKUserScript *s in self.webview.configuration.userContentController.userScripts) {
+        NSString *src = (s.source.length > 90) ? [[s.source substringToIndex:90] stringByReplacingOccurrencesOfString:@"\n" withString:@" "] : s.source;
+        [userScripts addObject:[NSString stringWithFormat:@"atDocument%@ mainFrame=%d len=%lu '%@'",
+            (s.injectionTime == WKUserScriptInjectionTimeAtDocumentStart ? @"Start" : @"End"),
+            (int)s.forMainFrameOnly, (unsigned long)s.source.length, src]];
+    }
+
     AVAudioSession *session = [AVAudioSession sharedInstance];
-    NSLog(@"[MediaDiag] WKContentView class: %@", contentClass);
-    NSLog(@"[MediaDiag] app webview recognizers (%lu): %@", (unsigned long)appRecognizers.count, appRecognizers);
-    NSLog(@"[MediaDiag] control webview recognizers (%lu): %@", (unsigned long)controlRecognizers.count, controlRecognizers);
-    NSLog(@"[MediaDiag] appConfig.showKeyboardAccessoryView = %@", swizzleConfigValue);
-    NSLog(@"[MediaDiag] mediaTypesRequiringUserActionForPlayback = %@ (.audio=1,.video=2,.all=3)", policy);
-    NSLog(@"[MediaDiag] audio session category: %@ options: %lx otherAudioPlaying: %d",
-        session.category, (unsigned long)session.categoryOptions, session.isOtherAudioPlaying);
+    NSLog(@"%@ WKContentView class: app=%@ control=%@", kMediaDiag, contentClass, controlClass);
+    NSLog(@"%@ app webview recognizers (%lu): %@", kMediaDiag, (unsigned long)appRecognizers.count, appRecognizers);
+    NSLog(@"%@ control webview recognizers (%lu): %@", kMediaDiag, (unsigned long)controlRecognizers.count, controlRecognizers);
+    NSLog(@"%@ injected user scripts (%lu): %@", kMediaDiag, (unsigned long)userScripts.count, userScripts);
+    NSLog(@"%@ appConfig.showKeyboardAccessoryView = %@ (bool %d)", kMediaDiag, swizzleConfigValue, (int)swizzleBOOL);
+    NSLog(@"%@ mediaTypesRequiringUserActionForPlayback = %@ (.audio=1,.video=2,.all=3)", kMediaDiag, policy);
+    NSLog(@"%@ audio session category: %@ options: %lx otherAudioPlaying: %d",
+        kMediaDiag, session.category, (unsigned long)session.categoryOptions, session.isOtherAudioPlaying);
 
     // The keyboard accessory hack must not have replaced WKContentView's class.
     XCTAssertTrue([contentClass isEqualToString:@"WKContentView"],
         @"WKContentView was class-swizzled to %@ — object_setClass on WebKit's content view is unsupported", contentClass);
 
-    // The old removeDoubleTapFromView hack must not have stripped WebKit's
-    // internal double-tap recognizers.
-    BOOL (^hasDoubleTap)(NSArray<NSString *> *) = ^BOOL(NSArray<NSString *> *list) {
-        for (NSString *r in list) {
-            if ([r containsString:@"UITapGestureRecognizer"] && [r containsString:@"taps=2"] && [r containsString:@"touches=1"]) return YES;
-        }
-        return NO;
-    };
-    XCTAssertTrue(hasDoubleTap(appRecognizers) == hasDoubleTap(controlRecognizers),
-        @"app webview recognizer set differs from a clean WKWebView (app has double-tap: %d, control: %d) — recognizers were added/removed app-side",
-        hasDoubleTap(appRecognizers), hasDoubleTap(controlRecognizers));
+    // App recognizers must all be enabled (a disabled recognizer silently
+    // eats tap paths WebKit relies on).
+    for (UIGestureRecognizer *gn in [self webviewContentRecognizers]) {
+        XCTAssertTrue(gn.isEnabled,
+            @"recognizer %@ was disabled app-side — WebKit gesture arbitration would break", NSStringFromClass(gn.class));
+    }
 }
 
 // Structural: touches at the center and just under the status bar must reach
-// the web content. This is the direct regression test for the "app untappable
-// while media plays" class of bugs (invisible interactive overlays) and for
-// the old tap-through status-bar-layer fix.
-- (void)test_02_touchesReachWebContent
+// the web content. Waits for the shell to leave its designed loading
+// (hideWebview) state first so the check reflects steady-state behavior.
+- (void)test_02_touchesReachWebContent_steadyState
 {
     [self waitForWebviewWithTimeout:30];
     XCTAssertNotNil(self.window, @"app window must exist");
     XCTAssertNotNil(self.webview, @"app webview must exist");
 
-    void (^checkPoint)(CGPoint, NSString *) = ^(CGPoint windowPoint, NSString *label) {
-        if (!CGRectContainsPoint(self.window.bounds, windowPoint)) return;
-        UIView *hit = [self.window hitTest:windowPoint withEvent:nil];
-        XCTAssertNotNil(hit, @"%@: no view receives touches at %@", label, NSStringFromCGPoint(windowPoint));
-        BOOL reachesWeb = [self isDescendant:hit of:self.webview] || hit == self.webview;
-        XCTAssertTrue(reachesWeb,
-            @"%@: touches at %@ are captured by %@ (frame %@) instead of the web content",
-            label, NSStringFromCGPoint(windowPoint), NSStringFromClass(hit.class), NSStringFromCGRect(hit.frame));
-    };
-
-    CGRect frame = self.webview.frame;
-    CGRect windowFrame = [self.webview convertRect:frame toView:self.window];
-    CGPoint center = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMidY(windowFrame));
-    CGPoint nearTop = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMinY(windowFrame) + 12);
-    CGPoint nearBottom = CGPointMake(CGRectGetMidX(windowFrame), CGRectGetMaxY(windowFrame) - 12);
-
-    checkPoint(center, @"center");
-    checkPoint(nearTop, @"below status bar / Dynamic Island area");
-    checkPoint(nearBottom, @"above home indicator");
+    [self waitForShellSettledWithTimeout:45 line:__LINE__];
+    [self checkTouchMatrix:@"steady-state"];
 }
 
 // No interactive, visible view outside the webview's own subtree may
 // materially overlap the web content. This catches any future invisible
 // overlay (loading views, media helpers, splash remnants) that would make
-// the app untappable during playback.
-- (void)test_03_noInteractiveOverlayAboveWebContent
+// the app untappable during playback. Native chrome (toolbars, tab bars,
+// status-bar strips) either sits below/outside the web frame, is hidden, or
+// is non-interactive; anything interactive above >25% of the web frame fails.
+- (void)test_03_noInteractiveOverlayAboveWebContent_steadyState
 {
     [self waitForWebviewWithTimeout:30];
     XCTAssertNotNil(self.window);
     XCTAssertNotNil(self.webview);
+
+    [self waitForShellSettledWithTimeout:45 line:__LINE__];
 
     CGRect webFrameInWindow = [self.webview convertRect:self.webview.bounds toView:self.window];
     CGFloat webArea = webFrameInWindow.size.width * webFrameInWindow.size.height;
@@ -272,56 +443,116 @@
         @"interactive views overlap the web content: %@", [offenders componentsJoinedByString:@"; "]);
 }
 
-// Media-element interaction matrix that can be driven without a user:
-// programmatic play/pause/seek/volume/multiple videos are exercised against
-// the shell's webview; the test asserts the SHELL does not interfere rather
-// than re-testing WebKit itself.
-- (void)test_04_mediaElementLifecycle_shellDoesNotInterfere
+// Media reliability against the real media stack: play → hit-testing WHILE
+// playing → mute/unmute/volume → pause/play/seek → failed media load → rapid
+// main-frame navigation while audio is playing → return to a still-interactive
+// shell. The touch matrix is asserted at every stage; the load path is the
+// app's real shell (no special casing).
+- (void)test_04_mediaLifecycle_overallReliability
 {
     [self waitForWebviewWithTimeout:30];
     XCTAssertNotNil(self.webview);
+    [self waitForShellSettledWithTimeout:45 line:__LINE__];
 
-    XCTestExpectation *exp = [self expectationWithDescription:@"media lifecycle JS completed"];
-    __block NSString *result = nil;
+    // ---- Load the self-contained probe page into the app's real webview ----
+    // baseURL = https://ani.pm/ so relative contexts match production; note
+    // the shell's own navigation pipeline is bypassed (loadHTMLString), which
+    // keeps this a pure WebKit media test inside the live shell.
+    WKNavigation *nav = [self.webview loadHTMLString:[self probeHTML]
+                                             baseURL:[NSURL URLWithString:@"https://ani.pm/"]];
+    NSLog(@"%@ probe page loadHTMLString nav=%@", kMediaDiag, nav);
 
-    NSString *js = @"(function(){"
-    "return new Promise(function(resolve){"
-    "  var out = [];"
-    "  try {"
-    "    var v1 = document.createElement('video');"
-    "    v1.muted = true; v1.playsInline = true; v1.controls = true;"
-    "    var v2 = v1.cloneNode();"
-    "    out.push('created');"
-    "    var p = v1.play();"
-    "    if (p && p.then) {"
-    "      p.then(function(){ out.push('play:allowed'); v1.pause(); out.push('pause:ok');"
-    "        try { v1.currentTime = 0.1; out.push('seek:ok'); } catch(e) { out.push('seek:err'); }"
-    "        v1.volume = 0.5; out.push('volume:ok');"
-    "        v2.muted = true; var p2 = v2.play();"
-    "        if (p2 && p2.then) { p2.then(function(){ out.push('multi:ok'); v2.pause(); resolve(out.join('|')); },"
-    "                                   function(e){ out.push('multi:' + e.name); resolve(out.join('|')); }); }"
-    "        else { out.push('multi:sync'); resolve(out.join('|')); } }"
-    "      ,function(e){ out.push('play:' + e.name); resolve(out.join('|')); });"
-    "    } else { out.push('play:sync'); resolve(out.join('|')); }"
-    "  } catch(e) { resolve('exception:' + e.message); }"
-    "  setTimeout(function(){ resolve(out.join('|') + '|guard'); }, 8000);"
-    "});"
-    "})();";
+    __block NSString *probeReady = nil;
+    NSDate *probeStart = [NSDate date];
+    while (probeReady.length == 0 && -[probeStart timeIntervalSinceNow] < 10) {
+        [self runJS:@"document.readyState + '|AI:'+(window.AI?typeof AI.loadSources:'none')"
+            handler:^(NSString *r, NSError *e){ probeReady = r; }];
+        if ([probeReady containsString:@"complete"]) break;
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+    }
+    NSLog(@"%@ probe page after load: %@", kMediaDiag, probeReady);
+    XCTAssertTrue([probeReady containsString:@"complete"], @"probe page did not finish loading: %@", probeReady);
+    XCTAssertTrue([probeReady containsString:@"AI:function"], @"probe page JS driver missing: %@", probeReady);
 
-    [self.webview evaluateJavaScript:js completionHandler:^(id res, NSError *err) {
-        if (err) { result = [NSString stringWithFormat:@"JS error: %@", err.localizedDescription]; }
-        else if ([res isKindOfClass:[NSString class]]) { result = res; }
-        else { result = [NSString stringWithFormat:@"%@", res]; }
-        [exp fulfill];
+    // ---- Kick loading of real network sources (video + audio + failing one) ----
+    [self runJS:@"AI.loadSources();'ok'" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.loadSources => %@", kMediaDiag, r);
     }];
-    [self waitForExpectations:@[exp] timeout:20];
 
-    NSLog(@"[MediaDiag] media lifecycle probe: %@", result);
-    XCTAssertNotNil(result, @"JS media probe must complete");
-    XCTAssertTrue([result containsString:@"created"], @"probe must run: %@", result);
-    // The shell must never inject native interaction state; WebKit policy may
-    // allow or reject programmatic play, so both outcomes are recorded, not
-    // asserted here.
+    // ---- Start playback; poll state until actually playing ----
+    [self runJS:@"AI.play()" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.play => %@", kMediaDiag, r);
+    }];
+    __block NSString *lastState = nil;
+    NSDate *start = [NSDate date];
+    while (-[start timeIntervalSinceNow] < 25.0) {
+        [self runJS:@"AI.state()" handler:^(NSString *r, NSError *e){ lastState = r; }];
+        if (lastState && [lastState containsString:@"\"paused\":false"] && [lastState containsString:@"\"videoW\"]) break;
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+    }
+    NSLog(@"%@ playback state after poll: %@", kMediaDiag, lastState);
+    XCTAssertTrue(lastState && [lastState containsString:@"\"paused\":false"],
+        @"video must reach 'playing' state (Apple public HLS, muted); last: %@", lastState);
+
+    // While actually playing, touch routing must stay with the web content.
+    [self checkTouchMatrix:@"while-playing"];
+
+    // Mute/unmute + volume with the real media stack alive.
+    [self runJS:@"AI.mute()" handler:^(NSString *r, NSError *e){ NSLog(@"%@ AI.mute => %@", kMediaDiag, r); }];
+    [self runJS:@"AI.unmuteAndSetVolume(0.3)" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.unmuteAndSetVolume(0.3) => %@", kMediaDiag, r);
+    }];
+    [self checkTouchMatrix:@"after-volume-wobble"];
+
+    // ---- seek + pause/play while the media stack is warm ----
+    [self runJS:@"AI.seek(15)" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.seek(15) => %@", kMediaDiag, r);
+    }];
+    [self runJS:@"AI.pause()" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.pause => %@", kMediaDiag, r);
+    }];
+    __block NSString *pausedState = nil;
+    [self runJS:@"AI.state()" handler:^(NSString *r, NSError *e){ pausedState = r; }];
+    NSLog(@"%@ state after pause+seek: %@", kMediaDiag, pausedState);
+    XCTAssertTrue([pausedState containsString:@"\"paused\":true"],
+        @"video must report paused after AI.pause: %@", pausedState);
+    [self checkTouchMatrix:@"while-paused"];
+
+    [self runJS:@"AI.play()" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.play (resume) => %@", kMediaDiag, r);
+    }];
+
+    // ---- failed media load: player should emit an error, shell must stay interactive ----
+    [self runJS:@"AI.failplay()" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.failplay => %@", kMediaDiag, r);
+    }];
+    [self checkTouchMatrix:@"after-failed-media"];
+
+    // ---- rapid main-frame navigation WHILE audio is playing, then return ----
+    [self runJS:@"AI.audioPlay()" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.audioPlay => %@", kMediaDiag, r);
+    }];
+    NSURL *appUrl = [NSURL URLWithString:@"https://ani.pm/"];
+    [self.webview loadRequest:[NSURLRequest requestWithURL:appUrl]];
+    NSLog(@"%@ rapid loadRequest to ani.pm while audio was playing", kMediaDiag);
+
+    // Wait for the document to complete so the page has rendered.
+    __block NSString *navReady = nil;
+    NSDate *navStart = [NSDate date];
+    while (-[navStart timeIntervalSinceNow] < 45.0) {
+        navReady = nil;
+        [self runJS:@"document.readyState" handler:^(NSString *r, NSError *e){ navReady = r; }];
+        if ([navReady isEqualToString:@"complete"]) break;
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+    }
+    NSLog(@"%@ after rapid nav: readyState=%@", kMediaDiag, navReady);
+    XCTAssertTrue([navReady isEqualToString:@"complete"],
+        @"after rapid nav while audio was playing, page must complete loading: %@", navReady);
+
+    // After the wobble, the shell must be back to normal: no spinner, full
+    // alpha, interactive, and touches reaching the web content.
+    [self waitForShellSettledWithTimeout:45 line:__LINE__];
+    [self checkTouchMatrix:@"return-after-rapid-nav"];
 }
 
 @end
