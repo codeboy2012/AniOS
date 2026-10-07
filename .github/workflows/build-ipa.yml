@@ -50,35 +50,42 @@ jobs:
         run: |
           set -euo pipefail
           APP_PATH="$(ls -d build/Build/Products/Release-iphoneos/*.app | head -n 1)"
-          echo "Packaging: $APP_PATH"
-          rm -rf Payload Ani-unsigned.ipa
+          APP_BUNDLE_NAME="$(basename "$APP_PATH" .app)"
+          APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")"
+          IPA_NAME="${APP_BUNDLE_NAME}-${APP_VERSION}.ipa"
+          echo "Packaging: $APP_PATH -> $IPA_NAME"
+          rm -rf Payload
           mkdir Payload
           cp -R "$APP_PATH" Payload/
-          zip -qry Ani-unsigned.ipa Payload
-          unzip -l Ani-unsigned.ipa | head -n 20
+          rm -f "$IPA_NAME"
+          zip -qry "$IPA_NAME" Payload
+          echo "IPA_NAME=$IPA_NAME" >> "$GITHUB_ENV"
+          sha256sum "$IPA_NAME"
+          unzip -l "$IPA_NAME" | head -n 20
 
       - name: Verify IPA
         run: |
           set -euo pipefail
-          APP="Payload/Ani.app"
+          APP="$(ls -d Payload/*.app | head -n 1)"
           test -d "$APP" || { echo "missing $APP"; exit 1; }
           echo '--- Info.plist ---'
           plutil -p "$APP/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleDisplayName|CFBundleName|CFBundleShortVersionString|CFBundleVersion|CFBundleExecutable|MinimumOSVersion'
           echo '--- executable ---'
-          test -x "$APP/Ani" || { echo 'missing executable'; exit 1; }
-          file "$APP/Ani"
-          lipo -archs "$APP/Ani"
+          EXEC="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")"
+          test -x "$APP/$EXEC" || { echo 'missing executable'; exit 1; }
+          file "$APP/$EXEC"
+          lipo -archs "$APP/$EXEC"
           echo '--- app bundle contents ---'
           ls "$APP"
           echo '--- codesign state (expected unsigned) ---'
           (codesign -dv "$APP" 2>&1 || true) | head -n 3
-          du -sh Ani-unsigned.ipa
+          du -sh Ani-*.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: ani-unsigned-ipa
-          path: Ani-unsigned.ipa
+          path: Ani-*.ipa
           if-no-files-found: error
 
       - name: Upload logs on failure
@@ -89,4 +96,36 @@ jobs:
           path: |
             build.log
             spm-resolve.log
+            test.log
           if-no-files-found: ignore
+
+      - name: Run AniTests on iPhone Simulator
+        id: simtest
+        run: |
+          set -o pipefail
+          SIM_NAME="$(xcrun simctl list devices available | awk '/iPhone/ && /\(/' | sed -E 's/^ +//; s/ \(.+//' | head -n 1)"
+          echo "Using simulator: $SIM_NAME"
+          RC=0
+          xcodebuild test \
+            -workspace Ani.xcworkspace \
+            -scheme Ani \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,name=$SIM_NAME" \
+            -derivedDataPath build-test \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee test.log | tail -n 40 || RC=$?
+          echo "TEST_RC=$RC" >> "$GITHUB_ENV"
+          exit 0
+
+      - name: Upload test log
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: test.log
+          if-no-files-found: ignore
+
+      - name: Enforce test result
+        if: env.TEST_RC != '0'
+        run: |
+          echo "::error::AniTests failed with exit code ${TEST_RC} (see test-log artifact)"
+          exit 1
