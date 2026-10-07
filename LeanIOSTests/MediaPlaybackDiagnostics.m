@@ -193,7 +193,7 @@
                 NSStringFromClass(v.class), NSStringFromCGRect(f), v.alpha]];
         }
     }
-    });
+    }];
 
     XCTAssertTrue(offenders.count == 0,
         @"interactive views overlap the web content: %@", [offenders componentsJoinedByString:@"; "]);
