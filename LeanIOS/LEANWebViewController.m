@@ -29,6 +29,7 @@
 #import "LEANTabManager.h"
 #import "LEANToolbarManager.h"
 #import "LEANWebViewPool.h"
+#import "LEANPerf.h"
 #import "LEANDocumentSharer.h"
 #import "LEANLoadingSpinnerManager.h"
 #import "Reachability.h"
@@ -364,6 +365,7 @@ static NSInteger _currentWindows = 0;
     
     WKWebView *wv = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:self.wkWebview.frame configuration:config];
     [LEANUtilities configureWebView:wv];
+    [LEANPerf milestone:@"webview-created"];
     
     [self.keyboardManager setTargetWebview:wv];
     [self.keyboardManager showKeyboardAccessoryView:appConfig.showKeyboardAccessoryView];
@@ -2033,6 +2035,11 @@ static NSInteger _currentWindows = 0;
     // main-frame document replaced, so the previous page's subscriptions no longer apply.
     // Same-document navigations do not reach this delegate method.
     [self.eventsManager clearSubscriptions];
+    static BOOL perfLoggedFirstCommit = NO;
+    if (!perfLoggedFirstCommit) {
+        perfLoggedFirstCommit = YES;
+        [LEANPerf milestone:@"first-page-commit"];
+    }
     [self didStartLoad];
 }
 
@@ -2075,6 +2082,12 @@ static NSInteger _currentWindows = 0;
 
 - (void)didFinishLoad
 {
+    static BOOL perfLoggedFirstShown = NO;
+    if (!perfLoggedFirstShown) {
+        perfLoggedFirstShown = YES;
+        [LEANPerf milestone:@"first-page-loaded"];
+        [LEANPerf markLaunchEnd];
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
         [self showWebview];
         

@@ -14,6 +14,7 @@
 #import "LEANUtilities.h"
 #import "GNConfigPreferences.h"
 #import "GonativeIO-Swift.h"
+#import "LEANPerf.h"
 #import <AppTrackingTransparency/ATTrackingManager.h>
 
 @implementation LEANAppDelegate
@@ -22,6 +23,8 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
 {
+    [LEANPerf markLaunchStart];
+
     // clear keychain item if this is first launch
     if (![[NSUserDefaults standardUserDefaults] objectForKey:@"hasLaunched"]) {
         [[NSUserDefaults standardUserDefaults] setValue:@YES forKey:@"hasLaunched"];
