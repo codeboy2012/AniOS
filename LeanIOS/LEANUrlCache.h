@@ -14,7 +14,6 @@
 // entries). Cheap, computed once.
 + (BOOL)hasLocalCacheBundle;
 
-@end
 - (BOOL)hasCacheForRequest:(NSURLRequest*)request;
 - (NSCachedURLResponse *)cachedResponseForRequest:(NSURLRequest *)request;
 @end
