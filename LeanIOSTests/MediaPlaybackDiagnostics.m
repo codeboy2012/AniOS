@@ -64,8 +64,9 @@ static NSString * const kProbeHTML =
     "};"
     "AI.play=function(){var v=document.getElementById('v');"
     "  var p=v.play();"
-    "  if(p&&p.then){return p.then(function(){return 'played';},function(e){return 'rejected:'+e.name;});}"
-    "  return 'played';};"
+    "  if(p&&p.then){p.then(function(){AI.done='played';},function(e){AI.done='rejected:'+e.name;});"
+    "    return 'play-started';}"
+    "  AI.done='played';return 'play-started';};"
     "AI.unmuteAndSetVolume=function(x){var v=document.getElementById('v');"
     "  v.muted=false;v.volume=x;"
     "  try{v.setVolume(x);}catch(e){}"
@@ -82,13 +83,15 @@ static NSString * const kProbeHTML =
     "    ct:v.currentTime});};"
     "AI.failplay=function(){var f=document.getElementById('f');"
     "  var p=f.play();"
-    "  if(p&&p.then){return p.then(function(){return 'unexpected-play';},"
-    "                                  function(e){return 'rejected:'+e.name;});}"
-    "  return 'played';};"
+    "  if(p&&p.then){p.then(function(){AI.faildone='unexpected-play';},"
+    "                                  function(e){AI.faildone='rejected:'+e.name;});"
+    "    return 'fail-started';}"
+    "  AI.faildone='unexpected-play';return 'fail-started';};"
     "AI.audioPlay=function(){var a=document.getElementById('a');"
     "  var p=a.play();"
-    "  if(p&&p.then){return p.then(function(){return 'audio-played';},function(e){return 'audio-rejected:'+e.name;});}"
-    "  return 'audio-played';};"
+    "  if(p&&p.then){p.then(function(){AI.audiodone='audio-played';},function(e){AI.audiodone='audio-rejected:'+e.name;});"
+    "    return 'audio-started';}"
+    "  AI.audiodone='audio-played';return 'audio-started';};"
     "AI.tapped=false;"
     "document.getElementById('link').addEventListener('click',function(){"
     "  AI.tapped=true; document.getElementById('result').textContent='TAPPED';"
@@ -333,6 +336,12 @@ static NSString * const kProbeHTML =
     [self waitForWebviewWithTimeout:30];
     XCTAssertNotNil(self.webview);
 
+    // Wait out the designed hideWebview loading state first: while the shell
+    // holds wkWebview.userInteractionEnabled = NO, WebKit keeps its internal
+    // content recognizers disabled too. Judging recognizer state before the
+    // page settles would report the loading state, not the steady state.
+    [self waitForShellSettledWithTimeout:45 line:__LINE__];
+
     NSString *contentClass = nil;
     NSMutableArray<NSString *> *appRecognizers = [NSMutableArray array];
     NSMutableArray<NSString *> *controlRecognizers = [NSMutableArray array];
@@ -340,6 +349,7 @@ static NSString * const kProbeHTML =
     XCTAssertNotNil(contentClass, @"WKContentView not found under app webview");
 
     NSNumber *policy = @(self.webview.configuration.mediaTypesRequiringUserActionForPlayback);
+    NSNumber *controlPolicy = @(control.configuration.mediaTypesRequiringUserActionForPlayback);
 
     // control webview created without any app-side tampering
     WKWebViewConfiguration *cfg = [[NSClassFromString(@"WKWebViewConfiguration") alloc] init];
@@ -379,7 +389,7 @@ static NSString * const kProbeHTML =
     NSLog(@"%@ control webview recognizers (%lu): %@", kMediaDiag, (unsigned long)controlRecognizers.count, controlRecognizers);
     NSLog(@"%@ injected user scripts (%lu): %@", kMediaDiag, (unsigned long)userScripts.count, userScripts);
     NSLog(@"%@ appConfig.showKeyboardAccessoryView = %@ (bool %d)", kMediaDiag, swizzleConfigValue, (int)swizzleBOOL);
-    NSLog(@"%@ mediaTypesRequiringUserActionForPlayback = %@ (.audio=1,.video=2,.all=3)", kMediaDiag, policy);
+    NSLog(@"%@ mediaTypesRequiringUserActionForPlayback: app=%@ control=%@ (.audio=1,.video=2,.all=3)", kMediaDiag, policy, controlPolicy);
     NSLog(@"%@ audio session category: %@ options: %lx otherAudioPlaying: %d",
         kMediaDiag, session.category, (unsigned long)session.categoryOptions, session.isOtherAudioPlaying);
 
@@ -462,17 +472,21 @@ static NSString * const kProbeHTML =
                                              baseURL:[NSURL URLWithString:@"https://ani.pm/"]];
     NSLog(@"%@ probe page loadHTMLString nav=%@", kMediaDiag, nav);
 
+    // Wait for the PROBE document to be live: window.AI must exist. The old
+    // ani.pm document also reports readyState=complete, so presence of the
+    // driver is the only reliable readiness signal (the old document has no
+    // AI global); location.href is logged as document-identity evidence.
     __block NSString *probeReady = nil;
     CFAbsoluteTime probeStart = CFAbsoluteTimeGetCurrent();
-    while (probeReady.length == 0 && CFAbsoluteTimeGetCurrent() - probeStart < 10) {
-        [self runJS:@"document.readyState + '|AI:'+(window.AI?typeof AI.loadSources:'none')"
+    while (CFAbsoluteTimeGetCurrent() - probeStart < 30) {
+        probeReady = nil;
+        [self runJS:@"(location.href||'') + '|AI:'+(window.AI?typeof AI.loadSources:'none')"
             handler:^(NSString *r, NSError *e){ probeReady = r; }];
-        if ([probeReady containsString:@"complete"]) break;
+        if ([probeReady containsString:@"|AI:function"]) break;
         [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
     }
-    NSLog(@"%@ probe page after load: %@", kMediaDiag, probeReady);
-    XCTAssertTrue([probeReady containsString:@"complete"], @"probe page did not finish loading: %@", probeReady);
-    XCTAssertTrue([probeReady containsString:@"AI:function"], @"probe page JS driver missing: %@", probeReady);
+    NSLog(@"%@ probe page ready: %@", kMediaDiag, probeReady);
+    XCTAssertTrue([probeReady containsString:@"|AI:function"], @"probe page JS driver missing: %@", probeReady);
 
     // ---- Kick loading of real network sources (video + audio + failing one) ----
     [self runJS:@"AI.loadSources();'ok'" handler:^(NSString *r, NSError *e){
@@ -480,8 +494,13 @@ static NSString * const kProbeHTML =
     }];
 
     // ---- Start playback; poll state until actually playing ----
+    // AI.play registers the play() promise outcome in AI.done and returns a
+    // plain string: evaluateJavaScript cannot unwrap a raw Promise.
     [self runJS:@"AI.play()" handler:^(NSString *r, NSError *e){
         NSLog(@"%@ AI.play => %@", kMediaDiag, r);
+    }];
+    [self runJS:@"AI.done||'pending'" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.play outcome => %@", kMediaDiag, r);
     }];
     __block NSString *lastState = nil;
     CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
@@ -526,11 +545,17 @@ static NSString * const kProbeHTML =
     [self runJS:@"AI.failplay()" handler:^(NSString *r, NSError *e){
         NSLog(@"%@ AI.failplay => %@", kMediaDiag, r);
     }];
+    [self runJS:@"AI.faildone||'pending'" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.failplay outcome => %@", kMediaDiag, r);
+    }];
     [self checkTouchMatrix:@"after-failed-media"];
 
     // ---- rapid main-frame navigation WHILE audio is playing, then return ----
     [self runJS:@"AI.audioPlay()" handler:^(NSString *r, NSError *e){
         NSLog(@"%@ AI.audioPlay => %@", kMediaDiag, r);
+    }];
+    [self runJS:@"AI.audiodone||'pending'" handler:^(NSString *r, NSError *e){
+        NSLog(@"%@ AI.audioPlay outcome => %@", kMediaDiag, r);
     }];
     NSURL *appUrl = [NSURL URLWithString:@"https://ani.pm/"];
     [self.webview loadRequest:[NSURLRequest requestWithURL:appUrl]];

@@ -354,6 +354,13 @@ static NSInteger _currentWindows = 0;
     WKWebViewConfiguration *config = [[NSClassFromString(@"WKWebViewConfiguration") alloc] init];
     config.processPool = [LEANUtilities wkProcessPool];
     config.allowsInlineMediaPlayback = YES;
+    // Media playback reliability: the app's web drives playback from JS
+    // (episode auto-advance, resume after ads, queue). The iOS 26 SDK changed
+    // the default mediaTypesRequiringUserActionForPlayback to .audio, which
+    // silently rejects programmatic unmuted playback (no user gesture),
+    // breaking JS-driven playback. Pin the historical default (.none):
+    // user-gesture playback is unaffected, JS-driven playback works again.
+    config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypesNone;
     
     WKWebView *wv = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:self.wkWebview.frame configuration:config];
     [LEANUtilities configureWebView:wv];
