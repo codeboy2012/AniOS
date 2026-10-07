@@ -136,6 +136,18 @@ static NSString * const kPerfDiag = @"[PerfDiag]";
     NSLog(@"%@ WKWebView instances in window hierarchy: %lu (duplicated-webviews check)", kPerfDiag, (unsigned long)webviews.count);
     NSLog(@"%@ injected user scripts: %lu %@", kPerfDiag, (unsigned long)scripts.count, scripts);
     NSLog(@"%@ visible native views in window hierarchy: %ld", kPerfDiag, (long)viewCount);
+
+    // Geolocation shim presence: the shim is a per-page evaluateJavaScript
+    // (~2.7KB) whose median:// navigations only exist when the app supports
+    // native geolocation. With usesGeolocation=false it must be absent.
+    XCTestExpectation *geoExp = [self expectationWithDescription:@"geo shim probe"];
+    __block NSString *geoProbe = nil;
+    [self.webview evaluateJavaScript:@"typeof median_geolocation_variables" completionHandler:^(id res, NSError *err) {
+        geoProbe = err ? [NSString stringWithFormat:@"err:%@", err.localizedDescription] : [NSString stringWithFormat:@"%@", res];
+        [geoExp fulfill];
+    }];
+    [self waitForExpectations:@[geoExp] timeout:15];
+    NSLog(@"%@ geolocation shim installed: %@ (undefined = not installed)", kPerfDiag, geoProbe);
     NSLog(@"%@ process uptime: %.1fs phys_footprint: %lld bytes (%.1f MB)",
         kPerfDiag, NSProcessInfo.processInfo.systemUptime, [self physFootprint], [self physFootprint] / (1024.0 * 1024.0));
 

@@ -36,9 +36,7 @@ static LEANUrlCache *urlCache;
 +(void)initialize
 {
     [self register];
-}
-
-+(void)register
+}+ (void)register
 {
     // run only once
     static BOOL isRegistered = NO;
@@ -52,6 +50,30 @@ static LEANUrlCache *urlCache;
     [NSURLProtocol registerClass:[LEANWebViewIntercept class]];
     
     urlCache = [[LEANUrlCache alloc] init];
+    
+    NSLog(@"[Perf] document HTML interception configured: %d", [self documentRewriteConfigured]);
+}
+
+// YES only when some config feature requires the interception layer to
+// rewrite document HTML. Everything the interception layer does for viewport
+// (initial-scale/width/user-scalable) and custom CSS is applied to every page
+// by WKUserScript paths (WebViewViewportManager, configureWebView injection)
+// that run regardless of interception, so only interception-exclusive
+// features (replaceStrings, viewport config values, bundled localCache.zip)
+// keep the layer active.
++ (BOOL)documentRewriteConfigured
+{
+    static BOOL configured = NO;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        GoNativeAppConfig *cfg = [GoNativeAppConfig sharedAppConfig];
+        configured =
+            cfg.replaceStrings.count > 0 ||
+            cfg.stringViewport.length > 0 ||
+            cfg.forceViewportWidth != nil ||
+            [LEANUrlCache hasLocalCacheBundle];
+    });
+    return configured;
 }
 
 + (BOOL)canInitWithRequest:(NSURLRequest *)request {
@@ -65,14 +87,25 @@ static LEANUrlCache *urlCache;
         return YES;
     }
     
-    // if is equal to current url being loaded, then intercept
+    // if is equal to current url being loaded, then intercept — but only when
+    // some config feature actually requires rewriting the document HTML.
+    // Interception re-downloads the full document in-process (fresh
+    // NSURLSession + TLS per request), buffers and re-encodes it, and bypasses
+    // WebKit's own cache — worth it only when there is something to rewrite.
+    // The viewport/user-scalable rewrite is applied to every page by the
+    // WebViewViewportManager user script regardless, and custom CSS is
+    // injected as a user script by LEANUtilities configureWebView, so those
+    // do not need interception. replaceStrings and the bundled localCache are
+    // interception-exclusive features. (The removeXFrameOptions handling below
+    // stays independent of this gate.)
     NSURLRequest *currentRequest = [LEANWebviewInterceptTracker sharedTracker].currentRequest;
     NSURLRequest *poolRequest = [LEANWebViewPool sharedPool].currentLoadingRequest;
     
     if (([[request URL] isEqual:[currentRequest URL]] || [[request URL] isEqual:[poolRequest URL]]) &&
         [[request HTTPMethod] isEqualToString:[currentRequest HTTPMethod]] &&
         [request HTTPBody] == [currentRequest HTTPBody] &&
-        [request HTTPBodyStream] == [currentRequest HTTPBodyStream]) {
+        [request HTTPBodyStream] == [currentRequest HTTPBodyStream] &&
+        [self documentRewriteConfigured]) {
         return YES;
     }
     
@@ -152,7 +185,7 @@ static LEANUrlCache *urlCache;
         [self.client URLProtocolDidFinishLoading:self];
     }
     else {
-        NSLog(@"start loading %@", self.modifiedRequest.URL);
+        NSLog(@"[Perf] URLProtocol intercepted: %@", self.modifiedRequest.URL);
         NSURLSessionConfiguration *config = [NSURLSessionConfiguration defaultSessionConfiguration];
         self.session = [NSURLSession sessionWithConfiguration:config delegate:self delegateQueue:nil];
         self.task = [self.session dataTaskWithRequest:self.modifiedRequest];

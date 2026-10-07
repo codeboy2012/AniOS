@@ -9,6 +9,12 @@
 #import <Foundation/Foundation.h>
 
 @interface LEANUrlCache : NSObject
+
+// YES when the app bundle ships a localCache.zip (the only way the cache has
+// entries). Cheap, computed once.
++ (BOOL)hasLocalCacheBundle;
+
+@end
 - (BOOL)hasCacheForRequest:(NSURLRequest*)request;
 - (NSCachedURLResponse *)cachedResponseForRequest:(NSURLRequest *)request;
 @end

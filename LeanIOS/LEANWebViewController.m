@@ -176,6 +176,7 @@ static NSInteger _currentWindows = 0;
 {
     [super viewDidLoad];
     [self becomeFirstResponder];
+    [LEANPerf milestone:@"webview-controller-viewDidLoad"];
     LEANWebViewController.currentWindows += 1;
     self.checkLoginSignup = YES;
     
@@ -2110,7 +2111,19 @@ static NSInteger _currentWindows = 0;
         [[LEANUrlInspector sharedInspector] inspectUrl:url];
         [self setNavigationButtonStatus];
 
-        [LEANUtilities overrideGeolocation:self.wkWebview];
+        // The geolocation shim replaces navigator.geolocation with median://
+        // navigations. Only install it when the app actually supports native
+        // geolocation; otherwise it is dead weight evaluated on every page
+        // (and with URL rules denying median://, its navigations go nowhere).
+        BOOL usesGeolocation = YES; // legacy default if the key cannot be read
+        @try {
+            id geoConfig = [appConfig valueForKey:@"usesGeolocation"];
+            if ([geoConfig isKindOfClass:[NSNumber class]]) usesGeolocation = [geoConfig boolValue];
+        } @catch (NSException * __unused e) {
+        }
+        if (usesGeolocation) {
+            [LEANUtilities overrideGeolocation:self.wkWebview];
+        }
         self.logManager = [[GNLogManager alloc] initWithWebview:self.wkWebview enabled:appConfig.enableWebConsoleLogs];
         
         // update navigation title

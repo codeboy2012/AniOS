@@ -17,6 +17,16 @@
 
 @implementation LEANUrlCache
 
++ (BOOL)hasLocalCacheBundle
+{
+    static BOOL hasZip = NO;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        hasZip = [[NSBundle mainBundle] URLForResource:@"localCache" withExtension:@"zip"] != nil;
+    });
+    return hasZip;
+}
+
 - (instancetype)init
 {
     self = [super init];
