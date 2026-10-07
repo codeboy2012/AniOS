@@ -834,7 +834,7 @@
 					"-ObjC $(inherited)",
 					"-L$(DT_TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = co.median.ios.dykbwww;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ani.pm.ios;
 				PRODUCT_NAME = Ani;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -879,7 +879,7 @@
 					"-ObjC $(inherited)",
 					"-L$(DT_TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = co.median.ios.dykbwww;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ani.pm.ios;
 				PRODUCT_NAME = Ani;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -1032,7 +1032,7 @@
 					"$(inherited)",
 					"-L$(DT_TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = co.median.ios.dykbwwwTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ani.pm.iosTests;
 				PRODUCT_NAME = AniTests;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -1073,7 +1073,7 @@
 					"$(inherited)",
 					"-L$(DT_TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = co.median.ios.dykbwwwTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ani.pm.iosTests;
 				PRODUCT_NAME = AniTests;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;

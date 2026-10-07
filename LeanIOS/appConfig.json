@@ -20,7 +20,7 @@
       "ja"
     ],
     "androidPackageName": "co.median.android.dykbwww",
-    "iosBundleId": "co.median.ios.dykbwww",
+    "iosBundleId": "com.ani.pm.ios",
     "keepScreenOn": true,
     "iosUserAgentAdd": "median",
     "iosForceUserAgent": "",
@@ -204,7 +204,7 @@
     "iosTitleColorDark": "#ffffff",
     "iosStatusBarBackgroundColor": "#ffffffff",
     "iosStatusBarBackgroundColorDark": "#000000",
-    "iosEnableBlurInStatusBar": true,
+    "iosEnableBlurInStatusBar": false,
     "iosSidebarFont": "Default",
     "iosSidebarTextColor": "#0E0D08",
     "iosSidebarTextColorDark": "#ffffff",

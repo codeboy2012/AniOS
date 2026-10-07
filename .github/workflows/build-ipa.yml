@@ -28,21 +28,6 @@ jobs:
             -clonedSourcePackagesDirPath "$HOME/spm-checkouts" \
             2>&1 | tee spm-resolve.log | tail -n 40
 
-      - name: Upload GoNativeCore source for audit (temporary)
-        run: |
-          find "$HOME/spm-checkouts/checkouts" -maxdepth 1 -type d || true
-          CHECKOUT="$HOME/spm-checkouts/checkouts/median.go-native-core"
-          du -sh "$CHECKOUT" || true
-          find "$CHECKOUT" -name "*.swift" | head -80 || true
-          tar -czf gonative-core-src.tar.gz -C "$HOME/spm-checkouts/checkouts" median.go-native-core || true
-
-      - name: Upload audit artifact (temporary)
-        uses: actions/upload-artifact@v4
-        with:
-          name: gonative-core-src
-          path: gonative-core-src.tar.gz
-          if-no-files-found: ignore
-
       - name: Build unsigned Release app for iOS device
         run: |
           set -o pipefail
@@ -60,6 +45,20 @@ jobs:
             > build.log 2>&1 || { echo 'BUILD FAILED - last 300 lines:'; tail -n 300 build.log; exit 1; }
           echo 'BUILD OK - last lines:'
           tail -n 5 build.log
+
+      - name: Upload GoNativeCore source for audit (temporary)
+        run: |
+          SRC="$HOME/spm-checkouts/registry/downloads/median/go-native-core/3.0.14"
+          du -sh "$SRC" || true
+          find "$SRC" -name "*.swift" | head -120 || true
+          tar -czf gonative-core-src.tar.gz -C "$HOME/spm-checkouts/registry/downloads/median" go-native-core
+
+      - name: Upload audit artifact (temporary)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gonative-core-src
+          path: gonative-core-src.tar.gz
+          if-no-files-found: ignore
 
       - name: Package IPA (Payload/Ani.app)
         run: |
