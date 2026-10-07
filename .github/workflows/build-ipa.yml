@@ -28,6 +28,20 @@ jobs:
             -clonedSourcePackagesDirPath "$HOME/spm-checkouts" \
             2>&1 | tee spm-resolve.log | tail -n 40
 
+      - name: Upload GoNativeCore source for audit (temporary)
+        run: |
+          SRC="$HOME/spm-checkouts/registry/downloads/median/go-native-core/3.0.14"
+          du -sh "$SRC" || true
+          find "$SRC" -type f | head -100 || true
+          tar -czf gonative-core-src.tar.gz -C "$HOME/spm-checkouts/registry/downloads/median" go-native-core || true
+
+      - name: Upload audit artifact (temporary)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gonative-core-src
+          path: gonative-core-src.tar.gz
+          if-no-files-found: ignore
+
       - name: Build unsigned Release app for iOS device
         run: |
           set -o pipefail
