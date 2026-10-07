@@ -219,19 +219,17 @@ static os_log_t LEANBlockerLog(void)
     WKUserContentController *ucc = webView.configuration.userContentController;
     if (!ucc) return;
 
-    NSMutableSet<NSString *> *desired = [NSMutableSet setWithArray:[self desiredCategories]];
-
-    for (NSString *category in @[@"ads", @"trackers", @"popups"]) {
-        NSString *identifier = [LEANContentBlocker storeIdentifierForCategory:category];
-        BOOL isInstalled = NO;
-        for (WKContentRuleList *installed in ucc.contentRuleLists) {
-            if ([installed.identifier isEqualToString:identifier]) { isInstalled = YES; break; }
-        }
-        if (isInstalled && ![desired containsObject:category]) {
-            [ucc removeContentRuleListForIdentifier:identifier];
-        }
-        else if (!isInstalled && [desired containsObject:category]) {
-            [ucc addContentRuleList:self.compiledRules[category]];
+    // Rebuild from scratch: the ObjC WKUserContentController header exposes
+    // removeContentRuleList:/removeAllContentRuleLists but no getter for the
+    // installed lists, and this shell is the only rule installer in the app
+    // (verified: no other WKContentRuleList usage in the codebase — user
+    // scripts are unaffected by this call). Idempotent and correct for both
+    // first install and any settings toggle.
+    [ucc removeAllContentRuleLists];
+    for (NSString *category in [self desiredCategories]) {
+        WKContentRuleList *ruleList = self.compiledRules[category];
+        if (ruleList) {
+            [ucc addContentRuleList:ruleList];
         }
     }
 }
