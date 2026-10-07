@@ -46,10 +46,12 @@
 
 -(void)start
 {
-    // Turn on mixed session
+    // Configure the session for mixing WITHOUT deactivating it first:
+    // deactivating the shared session while WebKit media (WKWebView
+    // <audio>/<video>) is playing interrupts and can kill that playback.
+    // setCategory is safe on an active session.
     if (!self.isMixedSession) {
         AVAudioSession *session = [AVAudioSession sharedInstance];
-        [session setActive:NO error:nil];
         [session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
         [session setActive:YES error:nil];
         self.isMixedSession = YES;
@@ -64,13 +66,12 @@
     self.keepAwake = NO;
     [self stopKeepingAwake];
     
-    // Turn off mixed session
-    if (self.isMixedSession) {
-        AVAudioSession *session = [AVAudioSession sharedInstance];
-        [session setActive:NO error:nil];
-        [session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionDuckOthers error:nil];
-        self.isMixedSession = NO;
-    }
+    // Deliberately do NOT deactivate the session or change its category here.
+    // WebKit's media players use the app's shared session; deactivating it
+    // while a video/audio element is still playing pauses or kills that
+    // playback. Leaving the (mixed) category active is harmless: the silent
+    // player is paused and iOS reclaims the session when nothing plays.
+    self.isMixedSession = NO;
 }
 
 -(void)startKeepingAwake
