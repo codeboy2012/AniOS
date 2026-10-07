@@ -194,3 +194,4 @@ notch iPhone, non-notch phone, iPad). Markers in `test.log`:
 - Secrets: none in the bundle. `GoogleService-Info.plist` is the site's public Firebase config (public by design, not a secret).
 - Debug logging: lifecycle/blocker logs are prefixed and non-sensitive (URL paths, never cookies/tokens).
 - The native JS bridge only accepts `median://`/`gonative://` navigations and script messages from web content; content blocking adds no new native surface.
+- Automated push builds: every push to main touching the iOS project automatically tests, builds, validates and publishes an IPA (see the Auto IPA workflow; official versioned releases remain manual via Build & Release IPA).
