@@ -25,6 +25,9 @@
 		2D4ED63058072B31F7477DF4 /* Accounts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9B105F21A9CA60D213C1DD5F /* Accounts.framework */; };
 		2FA702C1BBABE78161BA5082 /* GNBackgroundAudio.m in Sources */ = {isa = PBXBuildFile; fileRef = F275B7D38674601984E72711 /* GNBackgroundAudio.m */; };
 AABBCCDD001122334455AA01 /* LEANContentBlocker.m in Sources */ = {isa = PBXBuildFile; fileRef = AABBCCDDEEFF001122334455 /* LEANContentBlocker.m */; };
+		81DE989CB87AC7B13F2C6E52 /* LEANScreenTimeReporter.h in Sources */ = {isa = PBXBuildFile; fileRef = 7F6441DC752EA42E0CA69F9D /* LEANScreenTimeReporter.h */; };
+		C0237414A2B422D601CB02B4 /* LEANScreenTimeReporter.m in Sources */ = {isa = PBXBuildFile; fileRef = FEF825EB12C708E733AA712E /* LEANScreenTimeReporter.m */; };
+		2BBBD9879A9B364DA5E913A7 /* LEANScreenTimeDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = 32B261547CF0214A52592034 /* LEANScreenTimeDiagnostics.m */; };
 AABBCCDD001122334455AA02 /* LEANPopupGuard.m in Sources */ = {isa = PBXBuildFile; fileRef = AABBCCDDEEFF001122334466 /* LEANPopupGuard.m */; };
 AABBCCDD001122334455AA10 /* blocker-ads.json in Resources */ = {isa = PBXBuildFile; fileRef = AABBCCDDEEFF001122334477 /* blocker-ads.json */; };
 AABBCCDD001122334455AA11 /* blocker-trackers.json in Resources */ = {isa = PBXBuildFile; fileRef = AABBCCDDEEFF001122334488 /* blocker-trackers.json */; };
@@ -193,6 +196,9 @@ CAFEBABE1234567890ABCD01 /* LEANContentBlockerDiagnostics.m in Sources */ = {isa
 		A8C0E2B4D6F8A0C2E4B6D8F0 /* WKWebViewCompatibilityDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = WKWebViewCompatibilityDiagnostics.m; sourceTree = "<group>"; };
 B2C3D4E5F60718293A4B5C6D /* LEANSafeAreaDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANSafeAreaDiagnostics.m; sourceTree = "<group>"; };
 D2E3F4A5B6C7D8E9F0123456 /* LEANLifecycleDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANLifecycleDiagnostics.m; sourceTree = "<group>"; };
+		7F6441DC752EA42E0CA69F9D /* LEANScreenTimeReporter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LEANScreenTimeReporter.h; sourceTree = "<group>"; };
+		FEF825EB12C708E733AA712E /* LEANScreenTimeReporter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANScreenTimeReporter.m; sourceTree = "<group>"; };
+		32B261547CF0214A52592034 /* LEANScreenTimeDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANScreenTimeDiagnostics.m; sourceTree = "<group>"; };
 CAFEBABE1234567890ABCD02 /* LEANContentBlockerDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANContentBlockerDiagnostics.m; sourceTree = "<group>"; };
 		30BE83F281905AFC614E93FB /* LEANAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANAppDelegate.m; sourceTree = "<group>"; };
 		316003BFDF170920C16AFC9D /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hu; path = hu.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -467,6 +473,9 @@ AABBCCDDEEFF001122334499 /* blocker-popups.json */ = {isa = PBXFileReference; la
 				B15974BA14779E4FAF397FA2 /* customCSS.css */,
 				60191B0698127B555CFF550C /* customJS.js */,
 				AABBCCDDEEFF001122334455 /* LEANContentBlocker.m */,
+				7F6441DC752EA42E0CA69F9D /* LEANScreenTimeReporter.h */,
+				FEF825EB12C708E733AA712E /* LEANScreenTimeReporter.m */,
+				32B261547CF0214A52592034 /* LEANScreenTimeDiagnostics.m */,
 				AABBCCDDEEFF001122334466 /* LEANPopupGuard.m */,
 				AABBCCDDEEFF001122334477 /* blocker-ads.json */,
 				AABBCCDDEEFF001122334488 /* blocker-trackers.json */,
@@ -715,6 +724,7 @@ AABBCCDDEEFF001122334499 /* blocker-popups.json */ = {isa = PBXFileReference; la
 				F7A9C1E3B5D7F9A1C3E5B7D9 /* WKWebViewCompatibilityDiagnostics.m in Sources */,
 				A1B2C3D4E5F60718293A4B /* LEANSafeAreaDiagnostics.m in Sources */,
 				D1E2F3A4B5C6D7E8F9012345 /* LEANLifecycleDiagnostics.m in Sources */,
+				2BBBD9879A9B364DA5E913A7 /* LEANScreenTimeDiagnostics.m in Sources */,
 				CAFEBABE1234567890ABCD01 /* LEANContentBlockerDiagnostics.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -733,6 +743,8 @@ AABBCCDDEEFF001122334499 /* blocker-popups.json */ = {isa = PBXFileReference; la
 				6BE63964B4461E18E820A077 /* CustomMenu.swift in Sources */,
 				2FA702C1BBABE78161BA5082 /* GNBackgroundAudio.m in Sources */,
 				AABBCCDD001122334455AA01 /* LEANContentBlocker.m in Sources */,
+				C0237414A2B422D601CB02B4 /* LEANScreenTimeReporter.m in Sources */,
+				81DE989CB87AC7B13F2C6E52 /* LEANScreenTimeReporter.h in Sources */,
 				AABBCCDD001122334455AA02 /* LEANPopupGuard.m in Sources */,
 				B5C193FA9491AA2C98B1A4BF /* GNConfigPreferences.m in Sources */,
 				E8CFBBA21200A7E7B50C6F41 /* GNCustomHeaders.m in Sources */,

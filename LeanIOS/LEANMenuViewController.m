@@ -16,6 +16,7 @@
 #import "LEANProfilePicker.h"
 #import "LEANUtilities.h"
 #import "LEANContentBlocker.h"
+#import "LEANScreenTimeReporter.h"
 #import "GonativeIO-Swift.h"
 @import MedianIcons;
 
@@ -474,6 +475,13 @@
     toggle(@"Ad blocking", [blocker adsEnabled], ^(BOOL v) { [blocker setAdsEnabled:v]; });
     toggle(@"Tracker blocking", [blocker trackersEnabled], ^(BOOL v) { [blocker setTrackersEnabled:v]; });
     toggle(@"Popup blocking", [blocker popupsEnabled], ^(BOOL v) { [blocker setPopupsEnabled:v]; });
+    
+    // Screen Time attribution: when ON, the app declares to iOS (via Apple's
+    // public STWebpageController API) that its embedded ani.pm content must
+    // not be recorded as separate web-domain usage — usage is attributed to
+    // the app only. App usage itself is always recorded normally.
+    LEANScreenTimeReporter *stReporter = [LEANScreenTimeReporter sharedReporter];
+    toggle(@"App-only Screen Time", stReporter.attributionAdoptionEnabled, ^(BOOL v) { stReporter.attributionAdoptionEnabled = v; });
     
     [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"button-done", @"Done") style:UIAlertActionStyleCancel handler:nil]];
     

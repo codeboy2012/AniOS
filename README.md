@@ -104,6 +104,63 @@ Toggles live in **sidebar → "Content Blocking"** (ads / trackers / popups), pe
 
 Everything is logged with the `[PopupGuard]` prefix for diagnostics.
 
+## Screen Time attribution (app-only)
+
+**Symptom that motivated this:** on iOS 26, Screen Time reported the `ani.pm`
+web domain as a separate activity alongside the Ani app, even though the user
+never left the app (no Safari UI, no external browser).
+
+**Root cause (verified against Apple's own WebKit source and developer
+forums):** WebKit installs an internal `STWebpageController` (ScreenTime
+framework) for every WKWebView showing http(s) content while Screen Time
+restrictions are enforced, and that controller **records web usage for the
+visited domain** whenever the content is persistent and visible
+(`WKWebView.mm` → `suppressUsageRecording = (!dataStore.isPersistent ||
+!viewIsVisible)`). Ani must keep a **persistent** data store (login/session
+persistence), so WebKit's auto-suppression never fires and the domain gets a
+separate Screen Time entry. Apple's own API tests codify this
+(`ScreenTime/PersistentSession` → recording on; `NonPersistentSession` → off).
+
+**What the app does (all public, documented API):**
+
+- `LEANScreenTimeReporter` adopts Apple's public `STWebpageController`
+  (iOS 14+) the way Apple documents it for apps presenting web pages — one
+  webpage controller for the app's web content, pinned on top of it, `url`
+  kept in sync with main-frame commits — and sets
+  **`suppressUsageRecording = YES`**: the documented, supported statement that
+  this web page's usage must not be recorded as web usage. App usage
+  (`com.ani.pm.ios`) continues to be recorded by iOS exactly as before.
+- The ScreenTime framework is **not linked**: the class is resolved at runtime
+  (`NSClassFromString`) and every call is a no-op where the framework is
+  absent (iOS < 26 devices and all simulators). Zero link-time footprint, no
+  launch-time dyld risk on older iOS.
+- The attached system shield view is non-interactive and non-accessible, so
+  touches, media and accessibility behavior are unchanged.
+- Sidebar → **Content Blocking → "App-only Screen Time"** toggles the
+  adoption (default ON, persisted). Toggling never touches the web session.
+
+**What this cannot do (hard limitation, honestly stated):** the app cannot
+edit Screen Time records, cannot spoof bundle identifiers, and cannot disable
+WebKit's internal recording engine directly (`screenTimeEnabled` is an
+internal WebKit preference; the only public lever that fully disables it — an
+ephemeral data store — would destroy login state and is therefore rejected).
+Whether iOS 26's Screen Time UI honors the app-adopted suppressed controller
+for every device state must be confirmed on a physical device:
+
+1. **Test A (baseline):** visit ani.pm in Safari, browse a few minutes, close
+   Safari, open Settings → Screen Time and note what appears for today.
+2. **Test B:** force-close Safari, use only the Ani app (browse, play video),
+   then check Screen Time: the **Ani app** should appear; **ani.pm should not
+   appear as a separate website entry**.
+3. **Test C:** repeat B with "App-only Screen Time" OFF in the sidebar to see
+   the difference in attribution behavior.
+
+If a residual `ani.pm` website entry still appears on a physical device, that
+is Apple's Screen Time subsystem independently attributing embedded web
+content and there is no supported API to prevent it for a persistent data
+store — the alternative is full native rendering of the content, which is a
+product decision, not a shell fix.
+
 ## Investigated console messages (dispositions)
 
 | Console message | Verdict | Action |
@@ -120,7 +177,7 @@ Everything is logged with the `[PopupGuard]` prefix for diagnostics.
 
 ## Test suite
 
-`AniTests` (12 tests) runs on every push and every release against the **live**
+`AniTests` (18 tests) runs on every push and every release against the **live**
 `https://ani.pm` on a 4-device simulator matrix (Dynamic Island iPhone,
 notch iPhone, non-notch phone, iPad). Markers in `test.log`:
 
@@ -130,6 +187,7 @@ notch iPhone, non-notch phone, iPad). Markers in `test.log`:
 - `[SafeAreaDiag]` safe-area/Dynamic Island geometry (env == native insets)
 - `[LifeDiag]` idle quiescence (poller terminated, memory flat, cycles inert)
 - `[BlockDiag]` popup policy matrix, rule-resource validation, allowlist, settings round-trip
+- `[STAttribution]` Screen Time adoption lifecycle, suppression invariant, URL sync, toggle persistence
 
 ## Security notes
 

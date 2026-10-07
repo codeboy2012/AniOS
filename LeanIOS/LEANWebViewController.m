@@ -55,6 +55,7 @@
 #import "GNConfigPreferences.h"
 #import "GNBackgroundAudio.h"
 #import "LEANContentBlocker.h"
+#import "LEANScreenTimeReporter.h"
 #import "LEANPopupGuard.h"
 #import "GonativeIO-Swift.h"
 #import <AppTrackingTransparency/ATTrackingManager.h>
@@ -190,6 +191,11 @@ static NSInteger _currentWindows = 0;
     [super viewDidLoad];
     [self becomeFirstResponder];
     [LEANPerf milestone:@"webview-controller-viewDidLoad"];
+
+    // Screen Time attribution: attach as early as possible so a suppressed
+    // webpage controller exists before the first page loads. No-op where the
+    // ScreenTime framework is unavailable. See LEANScreenTimeReporter.h.
+    [[LEANScreenTimeReporter sharedReporter] attachToWebView:self.view];
     LEANWebViewController.currentWindows += 1;
     self.checkLoginSignup = YES;
     
@@ -2097,6 +2103,9 @@ static NSInteger _currentWindows = 0;
         perfLoggedFirstCommit = YES;
         [LEANPerf milestone:@"first-page-commit"];
     }
+    // Keep the Screen Time webpage controller's URL in sync with the committed
+    // main frame (idempotent; no-op until a controller exists).
+    [[LEANScreenTimeReporter sharedReporter] updateURL:webView.URL];
     [self didStartLoad];
 }
 
@@ -2693,6 +2702,11 @@ static NSInteger _currentWindows = 0;
     [self.timer invalidate];
     self.timer = nil;
     [self.loadingSpinnerManager stopAnimation];
+    // Report the failed/erroneous state to the Screen Time controller as well.
+    // (iOS 26 WebKit error codes 104/105 include Screen Time blocks.)
+    if (isProvisional) {
+        [[LEANScreenTimeReporter sharedReporter] updateURL:nil];
+    }
     
     // show webview unless navigation was canceled, which is most likely due to a different page being requested
     if (![error.domain isEqualToString:NSURLErrorDomain] || error.code != NSURLErrorCancelled) {
