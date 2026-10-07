@@ -73,6 +73,7 @@
 		D1A7B2C3D4E5F60718293A4B /* MediaPlaybackDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = C4D5E6F708192A3B4C5D6E7F /* MediaPlaybackDiagnostics.m */; };
 		A1B2C3D4E5F6A7B8C9D0E1F2 /* LEANPerf.m in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6A7B8C9D0E1F2A3 /* LEANPerf.m */; };
 		D4E5F6A7B8C9D0E1F2A3B4C5 /* LEANPerformanceDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = E5F6A7B8C9D0E1F2A3B4C5D6 /* LEANPerformanceDiagnostics.m */; };
+		F7A9C1E3B5D7F9A1C3E5B7D9 /* WKWebViewCompatibilityDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = A8C0E2B4D6F8A0C2E4B6D8F0 /* WKWebViewCompatibilityDiagnostics.m */; };
 		A4D42ADC40C10F35C3937AE3 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 4D2BD2925464D2606FD4A8A7 /* Main.storyboard */; };
 		A55DE6684B53400006EE9179 /* LEANJsCustomCodeExecutor.m in Sources */ = {isa = PBXBuildFile; fileRef = 1ED0D0DDAF9EA82C5DBE7286 /* LEANJsCustomCodeExecutor.m */; };
 		A5BFDDD4249FAC54F1B5E8B2 /* MenuChildIcon.xib in Resources */ = {isa = PBXBuildFile; fileRef = A0A42A76E88F7EF616E576E4 /* MenuChildIcon.xib */; };
@@ -181,6 +182,7 @@
 		B2C3D4E5F6A7B8C9D0E1F2A3 /* LEANPerf.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANPerf.m; sourceTree = "<group>"; };
 		C3D4E5F6A7B8C9D0E1F2A3B4 /* LEANPerf.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LEANPerf.h; sourceTree = "<group>"; };
 		E5F6A7B8C9D0E1F2A3B4C5D6 /* LEANPerformanceDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANPerformanceDiagnostics.m; sourceTree = "<group>"; };
+		A8C0E2B4D6F8A0C2E4B6D8F0 /* WKWebViewCompatibilityDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = WKWebViewCompatibilityDiagnostics.m; sourceTree = "<group>"; };
 		30BE83F281905AFC614E93FB /* LEANAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANAppDelegate.m; sourceTree = "<group>"; };
 		316003BFDF170920C16AFC9D /* hu */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hu; path = hu.lproj/Localizable.strings; sourceTree = "<group>"; };
 		33D3E9BA80580B4A270DBAEA /* LEANPDFManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANPDFManager.m; sourceTree = "<group>"; };
@@ -359,6 +361,7 @@
 				2C6CB4E44E60DB3924CCF9BD /* LeanIOSTests.m */,
 				C4D5E6F708192A3B4C5D6E7F /* MediaPlaybackDiagnostics.m */,
 				E5F6A7B8C9D0E1F2A3B4C5D6 /* LEANPerformanceDiagnostics.m */,
+				A8C0E2B4D6F8A0C2E4B6D8F0 /* WKWebViewCompatibilityDiagnostics.m */,
 				3A6D62CCDB02218934C17663 /* MedianIOSTests-Info.plist */,
 			);
 			path = LeanIOSTests;
@@ -682,6 +685,7 @@
 				A3BF65BF08713F8616169A0E /* LeanIOSTests.m in Sources */,
 				D1A7B2C3D4E5F60718293A4B /* MediaPlaybackDiagnostics.m in Sources */,
 				D4E5F6A7B8C9D0E1F2A3B4C5 /* LEANPerformanceDiagnostics.m in Sources */,
+				F7A9C1E3B5D7F9A1C3E5B7D9 /* WKWebViewCompatibilityDiagnostics.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

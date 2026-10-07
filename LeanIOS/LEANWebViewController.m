@@ -363,6 +363,12 @@ static NSInteger _currentWindows = 0;
     // breaking JS-driven playback. Pin the historical default (.none):
     // user-gesture playback is unaffected, JS-driven playback works again.
     config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+    // HTML5 Element Fullscreen API (Element.requestFullscreen, and
+    // document.fullscreenEnabled) is off by default in WKWebView; video
+    // players that request fullscreen on their container element silently
+    // fail without it. Native <video> fullscreen is unaffected. Deployment
+    // target (15.5) is above the API's iOS 15.4 introduction.
+    config.preferences.isElementFullscreenEnabled = YES;
     
     WKWebView *wv = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:self.wkWebview.frame configuration:config];
     [LEANUtilities configureWebView:wv];
@@ -997,14 +1003,39 @@ static NSInteger _currentWindows = 0;
     // stop login detection
     [[LEANLoginManager sharedManager] stopChecking];
     
-    // clear cookies
-    NSHTTPCookie *cookie;
+    // clear cookies — in BOTH stores. WKWebView keeps its cookies in
+    // WKHTTPCookieStore; clearing only NSHTTPCookieStorage left the site
+    // logged in after logout. Also sequence the reload AFTER the WK store is
+    // cleared, otherwise the new page loads with the old (still-valid) auth
+    // cookies.
     NSHTTPCookieStorage *storage = [NSHTTPCookieStorage sharedHTTPCookieStorage];
-    for (cookie in [storage cookies]) {
+    for (NSHTTPCookie *cookie in [storage cookies]) {
         [storage deleteCookie:cookie];
     }
     [[NSUserDefaults standardUserDefaults] synchronize];
     
+    WKHTTPCookieStore *wkCookieStore = WKWebsiteDataStore.defaultDataStore.httpCookieStore;
+    [wkCookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *cookies) {
+        if (cookies.count == 0) {
+            [self finishLogout];
+            return;
+        }
+        __block NSInteger remaining = cookies.count;
+        for (NSHTTPCookie *cookie in cookies) {
+            [wkCookieStore deleteCookie:cookie completionHandler:^{
+                remaining -= 1;
+                if (remaining == 0) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [self finishLogout];
+                    });
+                }
+            }];
+        }
+    }];
+}
+
+- (void)finishLogout
+{
     // load initial page in bottom webview
     [self.navigationController popToRootViewControllerAnimated:NO];
     [self.navigationController.viewControllers[0] loadUrl:[GoNativeAppConfig sharedAppConfig].initialURL];
