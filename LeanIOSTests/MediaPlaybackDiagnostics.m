@@ -463,8 +463,8 @@ static NSString * const kProbeHTML =
     NSLog(@"%@ probe page loadHTMLString nav=%@", kMediaDiag, nav);
 
     __block NSString *probeReady = nil;
-    NSDate *probeStart = [NSDate date];
-    while (probeReady.length == 0 && -[probeStart timeIntervalSinceNow] < 10) {
+    CFAbsoluteTime probeStart = CFAbsoluteTimeGetCurrent();
+    while (probeReady.length == 0 && CFAbsoluteTimeGetCurrent() - probeStart < 10) {
         [self runJS:@"document.readyState + '|AI:'+(window.AI?typeof AI.loadSources:'none')"
             handler:^(NSString *r, NSError *e){ probeReady = r; }];
         if ([probeReady containsString:@"complete"]) break;
@@ -484,10 +484,10 @@ static NSString * const kProbeHTML =
         NSLog(@"%@ AI.play => %@", kMediaDiag, r);
     }];
     __block NSString *lastState = nil;
-    NSDate *start = [NSDate date];
-    while (-[start timeIntervalSinceNow] < 25.0) {
+    CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+    while (CFAbsoluteTimeGetCurrent() - start < 25.0) {
         [self runJS:@"AI.state()" handler:^(NSString *r, NSError *e){ lastState = r; }];
-        if (lastState && [lastState containsString:@"\"paused\":false"] && [lastState containsString:@"\"videoW\"]) break;
+        if (lastState && [lastState containsString:@"\"paused\":false"] && [lastState containsString:@"\"videoW\""]) break;
         [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
     }
     NSLog(@"%@ playback state after poll: %@", kMediaDiag, lastState);
@@ -538,8 +538,8 @@ static NSString * const kProbeHTML =
 
     // Wait for the document to complete so the page has rendered.
     __block NSString *navReady = nil;
-    NSDate *navStart = [NSDate date];
-    while (-[navStart timeIntervalSinceNow] < 45.0) {
+    CFAbsoluteTime navStart = CFAbsoluteTimeGetCurrent();
+    while (CFAbsoluteTimeGetCurrent() - navStart < 45.0) {
         navReady = nil;
         [self runJS:@"document.readyState" handler:^(NSString *r, NSError *e){ navReady = r; }];
         if ([navReady isEqualToString:@"complete"]) break;
