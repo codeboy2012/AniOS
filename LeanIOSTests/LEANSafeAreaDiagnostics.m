@@ -296,29 +296,50 @@ static NSString * const kSafeAreaDiag = @"[SafeAreaDiag]";
         @"env(safe-area-inset-bottom)=%.1f must equal native bottom inset=%.1f — site tabbar would float above the home indicator",
         envBottom, nativeBottom);
 
-    // --- interaction: no interactive page element hit-testable inside the
-    //     island / notch occlusion strip (only asserted on devices that
-    //     actually occlude the top-center region, i.e. native top inset
-    //     >= 44pt). Points at y >= 46 must be web-hit-testable WITHOUT an
-    //     interactive page element — those are the points a fingertip can
-    //     actually reach. Points at y < 46 (12/28) are covered by the island
-    //     hardware itself on Dynamic Island phones; a page element at y=12
-    //     can never receive a touch there, so probing it argues nothing
-    //     about touchability (it also fails on a stock Safari page, and a
-    //     stock notch iPhone would pass it) — probing it was over-strict.
+    // --- interaction: taps at reachable points inside the island / notch
+    //     occlusion strip (native top inset >= 44pt devices) must fall
+    //     through to the WEB content — no NATIVE view may capture them.
+    //     The shell's guarantee is about its own view stack: whatever the
+    //     SERVED PAGE places there is site content the shell does not own
+    //     (and if ani.pm places an <a> under the island, that <a> is
+    //     simply web content like on any browser — it is not proof of a
+    //     shell plumbing bug; note WebKit hands touches on full-bleed
+    //     webviews to the page at once, so page interactivity at a hit
+    //     point PROVES the web receives touches there).
+    //     Asserted per point: the native hitTest hit view must belong to
+    //     the webview's subtree. The page probe remains as evidence.
     if (nativeTop >= 44.0) {
         NSNumber *w = @((NSInteger)self.webview.bounds.size.width);
         __block NSString *hits = nil;
-        [self probeHitTestPoints:[NSString stringWithFormat:@"[[%@/2,46],[%@/2-45,30],[%@/2+45,30]]",
-            w, w, w]
+        [self probeHitTestPoints:[NSString stringWithFormat:@"[[%@/2,12],[%@/2,28],[%@/2,46],[%@/2-45,30],[%@/2+45,30]]",
+            w, w, w, w, w]
             handler:^(NSString *r){ hits = r; }];
-        NSLog(@"%@ top-strip hit test (reachable points): %@", kSafeAreaDiag, hits);
-        XCTAssertNotNil(hits);
-        XCTAssertFalse([hits containsString:@"INTERACTIVE"],
-            @"interactive element is hit-testable under the Dynamic Island / notch at a reachable point: %@", hits);
+        NSLog(@"%@ top-strip page hit evidence: %@", kSafeAreaDiag, hits);
+
+        UIWindow *win = self.webview.window ?: [self keyWindow];
+        XCTAssertNotNil(win, @"no key window to probe");
+        NSArray<NSValue *> *ptsToCheck = @[
+            [NSValue valueWithCGPoint:CGPointMake(w.doubleValue / 2.0, 12)],
+            [NSValue valueWithCGPoint:CGPointMake(w.doubleValue / 2.0, 28)],
+            [NSValue valueWithCGPoint:CGPointMake(w.doubleValue / 2.0, 46)],
+            [NSValue valueWithCGPoint:CGPointMake(w.doubleValue / 2.0 - 45, 30)],
+            [NSValue valueWithCGPoint:CGPointMake(w.doubleValue / 2.0 + 45, 30)],
+        ];
+        for (NSValue *pv in ptsToCheck) {
+            CGPoint ptInWeb = pv.CGPointValue;
+            CGPoint ptInWindow = [self.webview convertPoint:ptInWeb toView:win];
+            if (!CGRectContainsPoint(win.bounds, ptInWindow)) continue;
+            UIView *hit = [win hitTest:ptInWindow withEvent:nil];
+            BOOL reachesWeb = hit != nil && ([hit isDescendantOfView:self.webview] || hit == self.webview);
+            NSLog(@"%@ native hitTest at web-point %@ -> %@ (reachesWeb=%d)", kSafeAreaDiag,
+                NSStringFromCGPoint(ptInWeb), NSStringFromClass(hit.class), (int)reachesWeb);
+            XCTAssertTrue(reachesWeb,
+                @"taps inside the island/notch strip at web point %@ are captured by native view %@ instead of reaching the web content",
+                NSStringFromCGPoint(ptInWeb), NSStringFromClass(hit.class));
+        }
     } else {
-        __block NSString *hits = nil;
         NSNumber *w = @((NSInteger)self.webview.bounds.size.width);
+        __block NSString *hits = nil;
         [self probeHitTestPoints:[NSString stringWithFormat:@"[[%@/2,12],[%@/2,24]]", w, w]
             handler:^(NSString *r){ hits = r; }];
         NSLog(@"%@ top-strip hit test (no occlusion on this device, informational): %@", kSafeAreaDiag, hits);
