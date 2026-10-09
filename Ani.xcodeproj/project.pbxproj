@@ -386,6 +386,7 @@ AABBCCDDEEFF001122334499 /* blocker-popups.json */ = {isa = PBXFileReference; la
 				A8C0E2B4D6F8A0C2E4B6D8F0 /* WKWebViewCompatibilityDiagnostics.m */,
 				B2C3D4E5F60718293A4B5C6D /* LEANSafeAreaDiagnostics.m */,
 				D2E3F4A5B6C7D8E9F0123456 /* LEANLifecycleDiagnostics.m */,
+				32B261547CF0214A52592034 /* LEANScreenTimeDiagnostics.m */,
 				CAFEBABE1234567890ABCD02 /* LEANContentBlockerDiagnostics.m */,
 				3A6D62CCDB02218934C17663 /* MedianIOSTests-Info.plist */,
 			);
@@ -475,7 +476,6 @@ AABBCCDDEEFF001122334499 /* blocker-popups.json */ = {isa = PBXFileReference; la
 				AABBCCDDEEFF001122334455 /* LEANContentBlocker.m */,
 				7F6441DC752EA42E0CA69F9D /* LEANScreenTimeReporter.h */,
 				FEF825EB12C708E733AA712E /* LEANScreenTimeReporter.m */,
-				32B261547CF0214A52592034 /* LEANScreenTimeDiagnostics.m */,
 				AABBCCDDEEFF001122334466 /* LEANPopupGuard.m */,
 				AABBCCDDEEFF001122334477 /* blocker-ads.json */,
 				AABBCCDDEEFF001122334488 /* blocker-trackers.json */,
