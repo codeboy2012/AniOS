@@ -23,7 +23,7 @@ on:
 jobs:
   build:
     name: Build Ani (unsigned, Release, iOS device)
-    runs-on: macos-26
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -75,7 +75,7 @@ jobs:
           rm -f "$IPA_NAME"
           zip -qry "$IPA_NAME" Payload
           echo "IPA_NAME=$IPA_NAME" >> "$GITHUB_ENV"
-          sha256sum "$IPA_NAME"
+          shasum -a 256 "$IPA_NAME"
           unzip -l "$IPA_NAME" | head -n 20
 
       - name: Verify IPA
