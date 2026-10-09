@@ -724,7 +724,6 @@ AABBCCDDEEFF001122334499 /* blocker-popups.json */ = {isa = PBXFileReference; la
 				F7A9C1E3B5D7F9A1C3E5B7D9 /* WKWebViewCompatibilityDiagnostics.m in Sources */,
 				A1B2C3D4E5F60718293A4B /* LEANSafeAreaDiagnostics.m in Sources */,
 				D1E2F3A4B5C6D7E8F9012345 /* LEANLifecycleDiagnostics.m in Sources */,
-				2BBBD9879A9B364DA5E913A7 /* LEANScreenTimeDiagnostics.m in Sources */,
 				CAFEBABE1234567890ABCD01 /* LEANContentBlockerDiagnostics.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
