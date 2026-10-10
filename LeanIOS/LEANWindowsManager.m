@@ -38,6 +38,7 @@
 @property (weak, nonatomic) LEANWebViewController *wvc;
 @property WKWebView *popupWebView;
 @property UINavigationController *popupNavigationController;
+@property NSURL *pendingPopupURL;
 @property BOOL popupPresentationPending;
 @property BOOL loadInitialRequestAfterPresentation;
 @end
@@ -105,6 +106,7 @@
         if (![@[@"http", @"https"] containsObject:scheme] || url.host.length == 0) return nil;
     }
     self.loadInitialRequestAfterPresentation = loadRequest;
+    self.pendingPopupURL = url;
 
     // Keep WebKit's process pool, website data store and preferences, but give
     // the window a clean user-content controller: the app's privileged native
@@ -157,7 +159,7 @@
     if (self.popupPresentationPending) return;
     NSString *current = self.popupWebView.URL.absoluteString;
     if (current.length && ![current isEqualToString:@"about:blank"]) [self.popupWebView reload];
-    else if (self.popupWebView.originalRequest) [self.popupWebView loadRequest:self.popupWebView.originalRequest];
+    else if (self.pendingPopupURL) [self.popupWebView loadRequest:[NSURLRequest requestWithURL:self.pendingPopupURL]];
 }
 
 - (void)closePopup {
@@ -174,6 +176,7 @@
     UINavigationController *nav = self.popupNavigationController;
     self.popupWebView = nil;
     self.popupNavigationController = nil;
+    self.pendingPopupURL = nil;
     self.popupPresentationPending = NO;
     self.loadInitialRequestAfterPresentation = NO;
 

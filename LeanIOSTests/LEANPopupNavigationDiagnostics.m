@@ -31,8 +31,11 @@
 #import "LEANWebViewController.h"
 #import "LEANWindowsManager.h"
 
-@interface LEANWindowsManager (PopupDiagnostics)
-- (NSString *)originForURL:(NSURL *)url;
+// The manager's delegate conformance lives in its implementation file, so the
+// methods the tests drive directly are declared here.
+@interface LEANWindowsManager (PopupDiagnostics) <WKNavigationDelegate>
+- (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error;
+- (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation;
 @end
 
 @interface LEANWebViewController (PopupDiagnostics)

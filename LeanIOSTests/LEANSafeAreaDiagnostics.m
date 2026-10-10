@@ -342,9 +342,10 @@ static NSString * const kSafeAreaDiag = @"[SafeAreaDiag]";
 
     // The constraint the layout uses must be the one derived from the safe
     // area, so a rotation re-derives it instead of keeping a stale constant.
-    id topGuide = [self.shell valueForKey:@"topGuideConstraint"];
-    if ([topGuide isKindOfClass:[NSLayoutConstraint class]]) {
-        XCTAssertEqualWithAccuracy([topGuide constant], topInset, 0.5,
+    id topGuideObject = [self.shell valueForKey:@"topGuideConstraint"];
+    if ([topGuideObject isKindOfClass:[NSLayoutConstraint class]]) {
+        NSLayoutConstraint *topGuide = (NSLayoutConstraint *)topGuideObject;
+        XCTAssertEqualWithAccuracy(topGuide.constant, topInset, 0.5,
             @"the web view container's top guide must equal the current top safe-area inset");
     }
 

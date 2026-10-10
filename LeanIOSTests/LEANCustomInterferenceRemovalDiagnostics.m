@@ -18,6 +18,7 @@
 #import <Foundation/Foundation.h>
 
 @interface LEANCustomInterferenceRemovalDiagnostics : XCTestCase
+- (void)collectBlockingRules:(id)node into:(NSMutableArray *)out;
 @end
 
 @implementation LEANCustomInterferenceRemovalDiagnostics
