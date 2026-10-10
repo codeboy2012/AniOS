@@ -125,12 +125,20 @@
     vc.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Retry" style:UIBarButtonItemStylePlain target:self action:@selector(retryPopup)];
     __weak typeof(self) weakSelf = self;
     vc.closeAction = ^{ [weakSelf closePopup]; };
-    self.popupNavigationController = [[UINavigationController alloc] initWithRootViewController:vc];
-    self.popupNavigationController.modalPresentationStyle = UIModalPresentationFullScreen;
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+    nav.modalPresentationStyle = UIModalPresentationFullScreen;
+    self.popupNavigationController = nav;
     self.popupPresentationPending = YES;
-    [self.wvc presentViewController:self.popupNavigationController animated:YES completion:^{
-        if (self.popupWebView != popup) return;
+    [self.wvc presentViewController:nav animated:YES completion:^{
         self.popupPresentationPending = NO;
+        if (self.popupWebView != popup) {
+            // closePopup ran while this transition was still in flight. UIKit
+            // ignores a dismiss issued mid-transition, so perform it now that
+            // the presentation has completed — otherwise the window is left on
+            // screen with no way to close it.
+            [nav dismissViewControllerAnimated:YES completion:nil];
+            return;
+        }
         popup.frame = vc.view.bounds;
         popup.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         [vc.view addSubview:popup];
@@ -155,16 +163,21 @@
         self.pendingNavigationDecisionHandler(WKNavigationActionPolicyCancel);
         self.pendingNavigationDecisionHandler = nil;
     }
+    [self.pendingNavigationAlert dismissViewControllerAnimated:NO completion:nil];
     self.pendingNavigationAlert = nil;
+
     WKWebView *popup = self.popupWebView;
-    if (!popup) return;
-    [popup stopLoading];
-    popup.navigationDelegate = nil;
-    popup.UIDelegate = nil;
-    [popup.configuration.userContentController removeAllScriptMessageHandlers];
-    [popup.configuration.userContentController removeAllUserScripts];
-    [popup.configuration.userContentController removeAllContentRuleLists];
+    if (popup) {
+        [popup stopLoading];
+        popup.navigationDelegate = nil;
+        popup.UIDelegate = nil;
+        [popup.configuration.userContentController removeAllScriptMessageHandlers];
+        [popup.configuration.userContentController removeAllUserScripts];
+        [popup.configuration.userContentController removeAllContentRuleLists];
+    }
+
     UINavigationController *nav = self.popupNavigationController;
+    BOOL presentationInFlight = self.popupPresentationPending;
     self.popupWebView = nil;
     self.popupNavigationController = nil;
     self.approvedPopupOrigins = nil;
@@ -172,9 +185,12 @@
     self.popupPresentationPending = NO;
     self.loadInitialRequestAfterPresentation = NO;
     self.pendingNavigationDecisionHandler = nil;
-    [self.pendingNavigationAlert dismissViewControllerAnimated:NO completion:nil];
-    self.pendingNavigationAlert = nil;
-    [nav dismissViewControllerAnimated:YES completion:nil];
+
+    // Dismiss even when no web view was attached: a window whose presentation
+    // is still in flight, or one already torn down, must not be left on screen
+    // with no reachable way to close it. When the transition is in flight the
+    // presentation completion performs the dismissal instead.
+    if (nav && !presentationInFlight) [nav dismissViewControllerAnimated:YES completion:nil];
 }
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
