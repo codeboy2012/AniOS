@@ -1,20 +1,44 @@
+//
+//  LEANPopupNavigationDiagnostics.m
+//  AniTests
+//
+//  New-window behavior of the shell, exercised inside the real app against a
+//  live ani.pm-origin fixture.
+//
+//  Contract being verified (see LEANWebViewController
+//  webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:
+//  and LEANWindowsManager):
+//
+//   1. `target="_blank"` links and script window.open() both produce a real
+//      secondary WKWebView through WebKit's UIDelegate — the shell does not
+//      cancel, reroute or drop them.
+//   2. The window is built from the configuration WebKit supplied: same
+//      process pool and website data store (cookies/auth carry over), but no
+//      app native bridge scripts.
+//   3. There is no per-origin consent prompt and no rate limit; the only
+//      thing that is refused is a non-web URL scheme.
+//   4. Closing is deterministic and idempotent, and the main page stays
+//      interactive through window creation, load failure and close.
+//
+//  Deliberately NOT asserted: that synthetic JavaScript clicks count as
+//  trusted user activation. WebKit owns that judgement; the shell no longer
+//  consults it, so the tests drive the real page and observe the real
+//  delegate outcome instead of faking a gesture.
+//
+
 #import <XCTest/XCTest.h>
 #import <WebKit/WebKit.h>
 #import "LEANWebViewController.h"
 #import "LEANWindowsManager.h"
-#import "LEANPopupGuard.h"
-#import "LEANScreenTimeReporter.h"
 
 @interface LEANWindowsManager (PopupDiagnostics)
 - (NSString *)originForURL:(NSURL *)url;
 @end
 
-@interface LEANWebViewController (PopupDiagnostics) <WKUIDelegate, WKNavigationDelegate>
+@interface LEANWebViewController (PopupDiagnostics)
 - (void)showWebview;
 - (void)hideWebview;
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error;
-- (WKWebViewConfiguration *)newPopupWebViewConfiguration;
-- (BOOL)shouldLoadRequest:(NSURLRequest *)request isMainFrame:(BOOL)isMainFrame isUserAction:(BOOL)isUserAction hideWebview:(BOOL)hideWebview windowOpen:(BOOL)windowOpen;
 @end
 
 @interface LEANPopupNavigationDiagnostics : XCTestCase
@@ -43,21 +67,49 @@
     } while (deadline.timeIntervalSinceNow > 0);
     XCTAssertNotNil(self.webView);
     self.originalURL = self.webView.URL.absoluteString ?: @"https://ani.pm/";
-    [[LEANPopupGuard shared] reset];
     [self.shell showWebview];
 }
 
 - (void)tearDown {
-    [(LEANWindowsManager *)[self.shell valueForKey:@"windowsManager"] closePopup];
-    [[LEANPopupGuard shared] reset];
+    LEANWindowsManager *manager = [self.shell valueForKey:@"windowsManager"];
+    [manager closePopup];
+    // A window left presented would detach the shell's web view for every test
+    // that runs afterwards, so the teardown waits for the dismissal to land.
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:10];
+    while (self.shell.presentedViewController && deadline.timeIntervalSinceNow > 0) {
+        [manager closePopup];
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+    }
     [self.shell loadUrl:[NSURL URLWithString:self.originalURL]];
     [super tearDown];
+}
+
+#pragma mark - helpers
+
+- (LEANWindowsManager *)manager {
+    return [self.shell valueForKey:@"windowsManager"];
+}
+
+- (WKWebView *)popup {
+    return [self.manager valueForKey:@"popupWebView"];
 }
 
 - (id)js:(NSString *)source {
     XCTestExpectation *done = [self expectationWithDescription:@"JavaScript result"];
     __block id value;
     [self.webView evaluateJavaScript:source completionHandler:^(id result, NSError *error) {
+        XCTAssertNil(error);
+        value = result;
+        [done fulfill];
+    }];
+    [self waitForExpectations:@[done] timeout:15];
+    return value;
+}
+
+- (id)js:(NSString *)source inWebView:(WKWebView *)webView {
+    XCTestExpectation *done = [self expectationWithDescription:@"JavaScript result (secondary window)"];
+    __block id value;
+    [webView evaluateJavaScript:source completionHandler:^(id result, NSError *error) {
         XCTAssertNil(error);
         value = result;
         [done fulfill];
@@ -79,59 +131,210 @@
     [self.shell showWebview];
 }
 
-- (void)test_70_scriptPopupBlockedWithoutAffectingPageTouches {
-    [self loadFixture:@"<div id='gate'>Continue to watch</div><button id='content' onclick='window.tapped=true'>Content</button><script>window.tryInterstitial=()=>window.open('https://example.com/interstitial','_blank')</script>"];
-    LEANWindowsManager *manager = [self.shell valueForKey:@"windowsManager"];
+- (WKWebView *)waitForPopupWithTimeout:(NSTimeInterval)timeout {
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeout];
+    while (deadline.timeIntervalSinceNow > 0 && ![self popup]) {
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
+    }
+    return [self popup];
+}
+
+- (void)waitForNoModalWithTimeout:(NSTimeInterval)timeout {
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeout];
+    while (self.shell.presentedViewController && deadline.timeIntervalSinceNow > 0) {
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+    }
+}
+
+#pragma mark - tests
+
+- (void)test_70_targetBlankLinkOpensARealSecondaryWindow {
+    [self loadFixture:@"<a id='new-window' href='https://ani.pm/watch/episode' target='_blank'>Open episode</a>"];
+    XCTAssertNil(self.popup);
     NSInteger windowsBefore = LEANWebViewController.currentWindows;
 
-    // Which native layer suppresses this depends on the shipped config.
-    // `general.enableWindowOpen` is NO in appConfig.json, so WebKit cancels the
-    // new-window action in decidePolicyForNavigationAction: and the request is
-    // routed through handleNewWindowRequest:, where the configured
-    // navigation.regexInternalExternal rule "Block All External URLs" rejects
-    // it. LEANPopupGuard is consulted only when enableWindowOpen is YES
-    // (covered by test_74/test_75 below). This test therefore asserts the
-    // observable outcome — no popup view, no extra window, page still
-    // interactive — instead of naming the deciding layer.
-    [self js:@"window.tryInterstitial(); true"];
-    XCTAssertNil([manager valueForKey:@"popupWebView"], @"untrusted script window must not allocate a popup");
-    XCTAssertTrue(self.webView.userInteractionEnabled);
-    XCTAssertEqual(LEANWebViewController.currentWindows, windowsBefore);
-    XCTAssertEqualObjects([self js:@"document.querySelector('#gate').textContent"], @"Continue to watch");
-    [self js:@"document.querySelector('#content').click(); true"];
-    XCTAssertEqualObjects([self js:@"window.tapped"], @YES, @"page stays interactive after a blocked request");
-}
+    [self js:@"document.querySelector('#new-window').click(); true"];
+    WKWebView *popup = [self waitForPopupWithTimeout:15];
+    XCTAssertNotNil(popup, @"a target=_blank link must produce a real secondary WKWebView");
 
-- (void)test_71_userInitiatedWindowUsesBoundedIsolatedWebView {
-    [self loadFixture:@"<a id='new-window' href='https://ani.pm/watch/episode' target='_blank'>Open episode</a>"];
-    LEANWindowsManager *manager = [self.shell valueForKey:@"windowsManager"];
-    WKWebView *popup = [manager createApprovedPopupWithConfiguration:[self.shell newPopupWebViewConfiguration]
-                                                              request:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://ani.pm/watch/episode"]]
-                                                         loadRequest:NO];
-    XCTAssertNotNil(popup);
-    XCTAssertEqual(popup.navigationDelegate, manager);
-    XCTAssertEqual(popup.UIDelegate, manager);
-    XCTAssertEqual(popup.configuration.websiteDataStore, self.webView.configuration.websiteDataStore);
+    // Delegate relationships and window configuration come from WebKit/the shell.
+    XCTAssertEqual(popup.navigationDelegate, self.manager);
+    XCTAssertEqual(popup.UIDelegate, self.manager);
+    XCTAssertEqual(popup.configuration.websiteDataStore, self.webView.configuration.websiteDataStore,
+                   @"the window must share the shell's persistent data store so cookies/auth carry over");
     XCTAssertEqual(popup.configuration.processPool, self.webView.configuration.processPool);
-    XCTAssertEqual(popup.configuration.userContentController.userScripts.count, 0, @"popup has no Ani bridge scripts");
-    XCTAssertEqual(LEANWebViewController.currentWindows, 1, @"secondary popup does not add a root web controller");
+    XCTAssertEqual(popup.configuration.userContentController.userScripts.count, 0,
+                   @"the site-opened window must not get the app's native bridge scripts");
 
-    [manager closePopup];
-    XCTAssertNil([manager valueForKey:@"popupWebView"]);
-    XCTAssertNil(popup.navigationDelegate);
-    XCTAssertNil(popup.UIDelegate);
+    // The window is a window, not an extra shell in the navigation stack.
+    XCTAssertEqual(LEANWebViewController.currentWindows, windowsBefore);
+    XCTAssertTrue(self.webView.userInteractionEnabled);
+
+    // Presented as a closable window; never as a consent prompt.
+    XCTAssertTrue([self.shell.presentedViewController isKindOfClass:[UINavigationController class]]);
+    XCTAssertFalse([self.shell.presentedViewController isKindOfClass:[UIAlertController class]],
+                   @"opening a window must not be gated behind a modal consent alert");
+}
+
+- (void)test_71_scriptWindowOpenIsNotSuppressed {
+    [self loadFixture:@"<div id='host'>host</div>"];
+    XCTAssertNil(self.popup);
+
+    // Script-opened window with no user activation. The shell does not consult
+    // a gesture heuristic any more, so WebKit's request must reach the delegate.
+    [self js:@"window.openResult = String(window.open('https://ani.pm/watch/script-opened','_blank')); true"];
+    WKWebView *popup = [self waitForPopupWithTimeout:15];
+    XCTAssertNotNil(popup, @"window.open() must not be turned into a dropped request");
+    XCTAssertNotEqualObjects([self js:@"window.openResult"], @"null",
+                             @"window.open() must not be nulled out (javaScriptCanOpenWindowsAutomatically)");
+    XCTAssertTrue([popup.configuration.preferences javaScriptCanOpenWindowsAutomatically]);
     XCTAssertTrue(self.webView.userInteractionEnabled);
 }
 
-- (void)test_72_sameWindowAnchorAndPopupNamedPageElementsSurvive {
+- (void)test_72_popupNamedPageElementsAndTapsSurvive {
     [self loadFixture:@"<div id='settings-popup'>legitimate menu</div><a id='link' href='#next'>Next</a><button onclick='window.taps=(window.taps||0)+1'>Tap</button>"];
     [self js:@"document.querySelector('#link').click(); true"];
     XCTAssertEqualObjects([self js:@"location.hash"], @"#next");
-    XCTAssertEqualObjects([self js:@"!!document.querySelector('#settings-popup')"], @YES);
+    XCTAssertEqualObjects([self js:@"!!document.querySelector('#settings-popup')"], @YES,
+                          @"the shell must not delete elements whose name looks like a popup");
     XCTAssertTrue(self.webView.userInteractionEnabled);
+    [self js:@"document.querySelector('button').click(); true"];
+    XCTAssertEqualObjects([self js:@"window.taps"], @1, @"page stays interactive");
 }
 
-- (void)test_73_cancellationFollowedByRetryDoesNotKeepLoadingState {
+- (void)test_73_onlyTheUrlSchemeIsPoliced {
+    LEANWindowsManager *manager = self.manager;
+    WKWebViewConfiguration *configuration = [self.shell newPopupWebViewConfiguration];
+
+    // Non-web schemes are refused instead of being executed or handed to the
+    // system. No window may be allocated for any of them.
+    for (NSString *raw in @[@"javascript:alert(1)",
+                            @"file:///etc/passwd",
+                            @"data:text/html,<h1>x</h1>",
+                            @"blob:https://ani.pm/0000",
+                            @"tel:+15551234",
+                            @"myapp://do/thing"]) {
+        NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:raw]];
+        XCTAssertNil([manager createPopupWebViewWithConfiguration:configuration request:request loadRequest:NO],
+                     @"%@ must not open a window", raw);
+    }
+    XCTAssertNil(self.popup);
+
+    // Ordinary web destinations and WebKit's about:blank handshake are hosted.
+    NSURLRequest *blank = [NSURLRequest requestWithURL:[NSURL URLWithString:@"about:blank"]];
+    XCTAssertNotNil([manager createPopupWebViewWithConfiguration:configuration request:blank loadRequest:NO]);
+    XCTAssertNotNil(self.popup);
+    [manager closePopup];
+    [self waitForNoModalWithTimeout:10];
+
+    NSURLRequest *http = [NSURLRequest requestWithURL:[NSURL URLWithString:@"http://example.com/plain"]];
+    XCTAssertNotNil([manager createPopupWebViewWithConfiguration:configuration request:http loadRequest:NO],
+                    @"plain HTTP/HTTPS destinations are ordinary web navigation");
+    [manager closePopup];
+    [self waitForNoModalWithTimeout:10];
+}
+
+- (void)test_74_noConsentPromptOrRateLimitMachineryRemains {
+    LEANWindowsManager *manager = self.manager;
+
+    // The removed policy surface must be gone, not merely unused. The KVC
+    // probes below are only safe if these selectors truly do not exist.
+    XCTAssertFalse([manager respondsToSelector:NSSelectorFromString(@"presentPendingNavigationAlertIfNeeded")]);
+    XCTAssertFalse([manager respondsToSelector:NSSelectorFromString(@"createApprovedPopupWithConfiguration:request:loadRequest:")]);
+    XCTAssertNil(NSClassFromString(@"LEANPopupGuard"));
+
+    // Opening a window presents the window and nothing else. Runs several
+    // times in a row to show there is no rolling rate limit.
+    for (NSInteger i = 0; i < 3; i++) {
+        [manager closePopup];
+        [self waitForNoModalWithTimeout:10];
+        WKWebView *popup = [manager createPopupWebViewWithConfiguration:[self.shell newPopupWebViewConfiguration]
+                                                                 request:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://ani.pm/watch/repeat"]]
+                                                             loadRequest:NO];
+        XCTAssertNotNil(popup, @"window creation must not be rate limited (attempt %ld)", (long)i + 1);
+        XCTAssertFalse([self.shell.presentedViewController isKindOfClass:[UIAlertController class]]);
+    }
+}
+
+- (void)test_75_windowCloseIsDeterministicAndIdempotent {
+    LEANWindowsManager *manager = self.manager;
+    WKWebView *popup = [manager createPopupWebViewWithConfiguration:[self.shell newPopupWebViewConfiguration]
+                                                            request:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://ani.pm/watch/closeme"]]
+                                                        loadRequest:NO];
+    XCTAssertNotNil(popup);
+
+    [manager closePopup];
+    [manager closePopup]; // second close must be harmless
+    XCTAssertNil(self.popup);
+    XCTAssertNil(popup.navigationDelegate);
+    XCTAssertNil(popup.UIDelegate);
+    [self waitForNoModalWithTimeout:10];
+    XCTAssertNil(self.shell.presentedViewController, @"the window must never be stranded on screen");
+    XCTAssertTrue(self.webView.userInteractionEnabled);
+    XCTAssertEqualObjects([self js:@"1+1"], @2, @"main page still executes JavaScript after a window closes");
+}
+
+- (void)test_76_windowSurvivesFailureAndStaysClosable {
+    LEANWindowsManager *manager = self.manager;
+    WKWebView *popup = [manager createPopupWebViewWithConfiguration:[self.shell newPopupWebViewConfiguration]
+                                                            request:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://ani.pm/watch/flaky"]]
+                                                        loadRequest:NO];
+    XCTAssertNotNil(popup);
+
+    NSError *failure = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotFindHost userInfo:nil];
+    [manager webView:popup didFailProvisionalNavigation:nil withError:failure];
+    XCTAssertEqual(self.popup, popup, @"a failed load must not tear the window down");
+    XCTAssertNotNil(self.shell.presentedViewController);
+
+    // Cancellation is not a failure state for the window.
+    NSError *cancelled = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCancelled userInfo:nil];
+    [manager webView:popup didFailProvisionalNavigation:nil withError:cancelled];
+    XCTAssertEqual(self.popup, popup);
+
+    // A later successful commit restores the normal title, and the window is
+    // still closable.
+    [manager webView:popup didCommitNavigation:nil];
+    [manager closePopup];
+    [self waitForNoModalWithTimeout:10];
+    XCTAssertNil(self.popup);
+    XCTAssertNil(self.shell.presentedViewController);
+}
+
+- (void)test_77_chainedWindowRequestsDoNotMultiplyOrTearDownWindows {
+    [self loadFixture:@"<a id='first' href='https://ani.pm/watch/first' target='_blank'>first</a>"];
+    [self js:@"document.querySelector('#first').click(); true"];
+    WKWebView *popup = [self waitForPopupWithTimeout:15];
+    XCTAssertNotNil(popup);
+
+    // A window request raised from inside the managed window.
+    NSString *token = NSUUID.UUID.UUIDString;
+    [popup loadHTMLString:[NSString stringWithFormat:@"<!doctype html><body><a id='chained' href='https://ani.pm/watch/chained' target='_blank'>chained</a><script>window.fixtureReady='%@';</script></body>", token]
+                 baseURL:[NSURL URLWithString:@"https://ani.pm/"]];
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:15];
+    while (deadline.timeIntervalSinceNow > 0) {
+        if ([[self js:[NSString stringWithFormat:@"window.fixtureReady==='%@'", token] inWebView:popup] boolValue]) break;
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
+    }
+    [self js:@"document.querySelector('#chained').click(); true" inWebView:popup];
+
+    // The shell hosts one window and follows the destination in place: the
+    // window object is unchanged, not multiplied and not discarded.
+    NSDate *settle = [NSDate dateWithTimeIntervalSinceNow:3];
+    while (settle.timeIntervalSinceNow > 0) {
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
+    }
+    XCTAssertEqual(self.popup, popup, @"the existing window must survive a chained window request");
+    XCTAssertTrue(self.webView.userInteractionEnabled, @"the main page stays usable");
+}
+
+- (void)test_78_explicitConfiguredBlockRuleStillApplies {
+    LEANWindowsManager *manager = self.manager;
+    [manager openUrl:[NSURL URLWithString:@"https://outside.example/path"] mode:@"blocked" isUserInitiated:YES];
+    XCTAssertNil(self.popup);
+    XCTAssertNil(self.shell.presentedViewController);
+}
+
+- (void)test_79_cancellationFollowedByRetryDoesNotKeepLoadingState {
     [self loadFixture:@"<button id='control' onclick='window.tapped=true'>Control</button>"];
     [self.shell hideWebview];
     XCTAssertTrue(self.webView.userInteractionEnabled, @"loading never blocks existing page touches");
@@ -143,61 +346,6 @@
     [self loadFixture:@"<button id='retry' onclick='window.retried=true'>Retry</button>"];
     [self js:@"document.querySelector('#retry').click();true"];
     XCTAssertEqualObjects([self js:@"window.retried"], @YES);
-}
-
-- (void)test_74_popupRateLimitAndSchemePolicy {
-    LEANPopupGuard *guard = [LEANPopupGuard shared];
-    NSURL *firstParty = [NSURL URLWithString:@"https://ani.pm/child"];
-    for (NSInteger i = 0; i < 5; i++) {
-        XCTAssertEqual([guard decisionForRequestURL:firstParty isUserGesture:YES initiatorURL:nil], LEANPopupDecisionAllowNewWindow);
-        [guard recordDecision:LEANPopupDecisionAllowNewWindow forRequestURL:firstParty];
-    }
-    XCTAssertEqual([guard decisionForRequestURL:firstParty isUserGesture:YES initiatorURL:nil], LEANPopupDecisionBlock);
-    XCTAssertEqual([guard decisionForRequestURL:[NSURL URLWithString:@"javascript:alert(1)"] isUserGesture:YES initiatorURL:nil], LEANPopupDecisionBlock);
-    XCTAssertEqual([guard decisionForRequestURL:[NSURL URLWithString:@"https://ads.example.com/popup"] isUserGesture:NO initiatorURL:nil], LEANPopupDecisionBlock);
-}
-
-- (void)test_75_explicitBlockRuleCannotBeBypassedByUserAction {
-    LEANWindowsManager *manager = [self.shell valueForKey:@"windowsManager"];
-    [manager openUrl:[NSURL URLWithString:@"https://outside.example/path"] mode:@"blocked" isUserInitiated:YES];
-    XCTAssertNil([manager valueForKey:@"popupWebView"]);
-    XCTAssertNil(self.shell.presentedViewController);
-}
-
-- (void)test_76_popupOriginComparisonIncludesSchemeAndPort {
-    LEANWindowsManager *manager = [self.shell valueForKey:@"windowsManager"];
-    NSString *httpsOrigin = [manager originForURL:[NSURL URLWithString:@"https://EXAMPLE.com/path"]];
-    NSString *httpOrigin = [manager originForURL:[NSURL URLWithString:@"http://example.com:80/other"]];
-    NSString *customPortOrigin = [manager originForURL:[NSURL URLWithString:@"https://example.com:8443/"]];
-    XCTAssertEqualObjects(httpsOrigin, @"https://example.com");
-    XCTAssertEqualObjects(httpOrigin, @"http://example.com");
-    XCTAssertEqualObjects(customPortOrigin, @"https://example.com:8443");
-    XCTAssertNotEqualObjects(httpsOrigin, httpOrigin);
-}
-
-- (void)test_77_screenTimeClassificationDoesNotInventRestrictions {
-    NSError *navError = [NSError errorWithDomain:WKErrorDomain code:105 userInfo:nil];
-    NSDictionary *failureStatus = [[LEANScreenTimeReporter sharedReporter] diagnosticsForWebView:self.webView error:navError];
-    // A supplied navigation error is always classified as unclassified, on
-    // every OS version: the reporter never turns a numeric WebKit error code
-    // into a Screen Time verdict.
-    XCTAssertEqualObjects(failureStatus[@"classification"], @"navigation-error-unclassified");
-    XCTAssertEqualObjects(failureStatus[@"errorDomain"], WKErrorDomain);
-    XCTAssertEqualObjects(failureStatus[@"errorCode"], @105);
-
-    // With no error the classification reflects only the public App Limit
-    // signal, or its documented absence on OS versions that do not expose it.
-    NSDictionary *status = [[LEANScreenTimeReporter sharedReporter] diagnosticsForWebView:self.webView error:nil];
-    if (@available(iOS 26.0, *)) {
-        XCTAssertEqualObjects(status[@"classification"],
-                              self.webView.isBlockedByScreenTime ? @"website-app-limit" : @"no-app-limit-reported");
-    } else {
-        XCTAssertEqualObjects(status[@"classification"], @"app-limit-status-unavailable");
-    }
-    XCTAssertEqualObjects(status[@"usageAttribution"], @"not-observable-via-this-api");
-    XCTAssertEqualObjects(status[@"contentRestrictions"], @"not-inferred-from-app-limit-status");
-    XCTAssertEqualObjects(status[@"persistentWebsiteDataStore"], @YES);
-    XCTAssertNil(status[@"url"]);
 }
 
 @end

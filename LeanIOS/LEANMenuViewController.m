@@ -15,7 +15,6 @@
 #import "LEANTabManager.h"
 #import "LEANProfilePicker.h"
 #import "LEANUtilities.h"
-#import "LEANContentBlocker.h"
 #import "GonativeIO-Swift.h"
 @import MedianIcons;
 
@@ -135,11 +134,12 @@
     self.menuItems = [GoNativeAppConfig sharedAppConfig].menus[status];
     
     // Native settings entry (no icon, so groupsHaveIcons layout is unchanged).
-    // Tap is intercepted in didSelectRowAtIndexPath to present the native
-    // content-blocking toggles panel.
+    // Tap is intercepted in didSelectRowAtIndexPath to present the Screen Time
+    // explanation. The shell ships no content blocker to toggle: blocking page
+    // resources is not the app's job and interferes with normal site behavior.
     if ([self.menuItems isKindOfClass:[NSMutableArray class]]) {
         [(NSMutableArray *)self.menuItems addObject:@{
-            @"label": @"Content Blocking",
+            @"label": @"About Screen Time",
             @"leanSettings": @YES
         }];
     }
@@ -326,7 +326,7 @@
         isLogout = [item[@"isLogout"] boolValue];
     }
     
-    // Native content-blocking settings entry.
+    // Native Screen Time entry.
     NSDictionary *tappedItem;
     if (indexPath.row == 0) {
         tappedItem = self.menuItems[indexPath.section];
@@ -334,7 +334,7 @@
         tappedItem = self.menuItems[indexPath.section][@"subLinks"][indexPath.row - 1];
     }
     if ([tappedItem[@"leanSettings"] boolValue]) {
-        [self showContentBlockingSettings];
+        [self showScreenTimeSettings];
         return;
     }
     
@@ -449,46 +449,19 @@
     [self.frostedViewController hideMenuViewController];
 }
 
-#pragma mark - Native content-blocking settings
+#pragma mark - Screen Time explanation
 
-// Compact native panel with the three blocker toggles. Changes persist via
-// NSUserDefaults through LEANContentBlocker and apply to every live web view
-// immediately (rule lists are swapped; pages are NOT reloaded and
-// cookies/storage are untouched, so login state survives).
-- (void)showContentBlockingSettings
+// The shell contains no content blocker and no activity-concealment code. What
+// Screen Time does with a WKWebView is decided by iOS and by the device's
+// Screen Time configuration, so the menu documents that boundary instead of
+// offering controls the app does not honestly have.
+- (void)showScreenTimeSettings
 {
-    LEANContentBlocker *blocker = [LEANContentBlocker shared];
-    
-    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"Content Blocking", @"Content blocking settings title")
-                                                                   message:NSLocalizedString(@"Blocking is conservative: ani.pm's own API, media and the player are never blocked.", @"Content blocking explainer")
-                                                            preferredStyle:UIAlertControllerStyleActionSheet];
-    
-    void (^toggle)(NSString *, BOOL, void (^)(BOOL)) = ^(NSString *title, BOOL on, void (^setter)(BOOL)) {
-        [sheet addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@: %@", title, on ? @"ON" : @"OFF"]
-                                                  style:UIAlertActionStyleDefault
-                                                handler:^(UIAlertAction *action) {
-            setter(!on);
-        }]];
-    };
-    
-    toggle(@"Ad blocking", [blocker adsEnabled], ^(BOOL v) { [blocker setAdsEnabled:v]; });
-    toggle(@"Tracker blocking", [blocker trackersEnabled], ^(BOOL v) { [blocker setTrackersEnabled:v]; });
-    toggle(@"Popup blocking", [blocker popupsEnabled], ^(BOOL v) { [blocker setPopupsEnabled:v]; });
-    
-    [sheet addAction:[UIAlertAction actionWithTitle:@"About Screen Time" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        UIAlertController *info = [UIAlertController alertControllerWithTitle:@"Screen Time applies to websites"
-            message:@"Ani uses WKWebView. iOS may record website usage, enforce website App Limits, or filter content independently. Ani cannot turn those controls off or guarantee app-only usage attribution. An authorized device owner or guardian manages restrictions in Settings."
-            preferredStyle:UIAlertControllerStyleAlert];
-        [info addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-        [self presentViewController:info animated:YES completion:nil];
-    }]];
-    
-    [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"button-done", @"Done") style:UIAlertActionStyleCancel handler:nil]];
-    
-    sheet.popoverPresentationController.sourceView = self.view;
-    sheet.popoverPresentationController.sourceRect = CGRectMake(self.view.bounds.size.width / 2.0, self.view.bounds.size.height / 2.0, 1, 1);
-    
-    [self presentViewController:sheet animated:YES completion:nil];
+    UIAlertController *info = [UIAlertController alertControllerWithTitle:@"Screen Time applies to websites"
+        message:@"Ani opens ani.pm in a WebKit view. iOS may recognize the site's domains, record website usage, enforce website App Limits, or apply Content & Privacy web restrictions independently of Ani. Ani does not conceal browsing activity, suppress restriction screens, or change usage reporting, and it cannot turn those controls off. An authorized device owner or guardian manages them in Settings."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [info addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:info animated:YES completion:nil];
 }
 @end
 

@@ -52,27 +52,26 @@
 - (BOOL)shouldHandleRequest:(NSURLRequest *)request isUserInitiated:(BOOL)isUserInitiated {
     NSURL *url = [request URL];
     NSString *urlString = [url absoluteString];
-    NSString* hostname = [url host];
-    
+
+    // Only rules the app owner explicitly configured may divert, block or hand
+    // a request to the system browser. There is deliberately no
+    // "anything that is not the initial host goes to Safari" fallback, and no
+    // shipped rule blocks external destinations: appConfig.json ships
+    // navigation.regexInternalExternal inactive with an empty rule list, so
+    // ordinary navigation to other HTTP/HTTPS domains loads in the shell like
+    // any normal website navigation.
     NSDictionary *matchResult = [[GoNativeAppConfig sharedAppConfig] getRegexRuleForURL:urlString rules:self.regexRules];
-    
+
     BOOL matchedRegex = [matchResult[@"matches"] boolValue];
     if (matchedRegex) {
         NSString *mode = matchResult[@"mode"];
-        
+
         if ([mode isKindOfClass:[NSString class]] && ![mode isEqualToString:@"internal"]) {
             [self.windowsManager openUrl:request.URL mode:mode isUserInitiated:isUserInitiated];
             return NO;
         }
-    } else  {
-        NSString *initialHost = [GoNativeAppConfig sharedAppConfig].initialHost;
-        
-        if (![hostname isEqualToString:initialHost] && ![hostname hasSuffix:[@"." stringByAppendingString:initialHost]]) {
-            [self.windowsManager openUrl:request.URL mode:@"external" isUserInitiated:isUserInitiated];
-            return NO;
-        }
     }
-    
+
     return YES;
 }
 

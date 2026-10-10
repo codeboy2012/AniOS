@@ -6,7 +6,7 @@
     "publicKey": "dykbwww",
     "deviceRegKey": "j9a601ch02qfkj2xe55yry30g0",
     "forceUserAgent": "",
-    "enableWindowOpen": false,
+    "enableWindowOpen": true,
     "userAgentRegexes": [],
     "replaceStrings": [],
     "screenOrientation": {
@@ -143,33 +143,8 @@
       ]
     },
     "regexInternalExternal": {
-      "rules": [
-        {
-          "regex": "^(?!https?:\\/\\/([\\w-]+\\.)*ani\\.pm(?::\\d+)?(?:\\/|$)).*",
-          "mode": "blocked",
-          "label": "Block All External URLs",
-          "pagesToTrigger": "all"
-        },
-        {
-          "regex": "^https?:\\/\\/([\\w-]+\\.)*ani\\.pm(?::\\d+)?(?:\\/.*)?$",
-          "mode": "internal",
-          "label": "Allow Ani.pm",
-          "pagesToTrigger": "domain"
-        },
-        {
-          "regex": "^(javascript|data|file|blob|about):.*",
-          "mode": "blocked",
-          "label": "Block Dangerous URL Schemes",
-          "pagesToTrigger": "all"
-        },
-        {
-          "regex": ".*",
-          "mode": "blocked",
-          "label": "Default Deny",
-          "pagesToTrigger": "all"
-        }
-      ],
-      "active": true
+      "rules": [],
+      "active": false
     },
     "navigationLevels": {
       "active": true,
@@ -184,9 +159,9 @@
     "iosSettings": {},
     "swipeGestures": true,
     "maxWindows": {
-      "enabled": true,
+      "enabled": false,
       "numWindows": 1,
-      "autoClose": true
+      "autoClose": false
     },
     "iosOfflinePageUrl": "https://s3.amazonaws.com/gonativeio/app_files/dykbwww/ios_offline_html.html",
     "androidOfflinePageUrl": "https://s3.amazonaws.com/gonativeio/app_files/dykbwww/ios_offline_html.html"
@@ -304,15 +279,15 @@
       }
     },
     "iosGlassDesign": false,
-    "iosTransparentNavBar": true,
-    "iosHideNavBarOnScroll": true,
+    "iosTransparentNavBar": false,
+    "iosHideNavBarOnScroll": false,
     "iosHideTabBarOnScroll": false,
     "androidHideNavBarOnScroll": true,
     "androidHideTabBarOnScroll": false,
     "iosIcon": "https://s3.amazonaws.com/gonativeio/app_files/dykbwww/app_icon_ios.png",
     "customIcons": {},
     "iosStatusBarStyle": "dark",
-    "iosEnableOverlayInStatusBar": true,
+    "iosEnableOverlayInStatusBar": false,
     "androidStatusBarStyle": "dark",
     "androidEnableOverlayInStatusBar": true,
     "androidIcon": "https://s3.amazonaws.com/gonativeio/app_files/dykbwww/app_icon_ios.png",
@@ -368,8 +343,5 @@
     "network": {
       "allowInsecure": null
     }
-  },
-  "script": {
-    "customJSUrl": "https://s3.amazonaws.com/gonativeio/app_files/dykbwww/custom_js.js"
   }
 }

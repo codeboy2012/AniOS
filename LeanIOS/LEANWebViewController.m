@@ -54,9 +54,7 @@
 #import "GNFileWriterSharer.h"
 #import "GNConfigPreferences.h"
 #import "GNBackgroundAudio.h"
-#import "LEANContentBlocker.h"
 #import "LEANScreenTimeReporter.h"
-#import "LEANPopupGuard.h"
 #import "GonativeIO-Swift.h"
 #import <AppTrackingTransparency/ATTrackingManager.h>
 #import "GNJSBridgeInterface.h"
@@ -384,6 +382,12 @@ static NSInteger _currentWindows = 0;
     if ([config.preferences respondsToSelector:@selector(setElementFullscreenEnabled:)]) {
         [(id)config.preferences setElementFullscreenEnabled:YES];
     }
+    // Script-opened windows. WKWebView defaults this to NO, which silently
+    // turns window.open() into null — an app-level suppression of ordinary
+    // website behavior. With it enabled, WebKit asks the UIDelegate for a
+    // window exactly as it does for target="_blank" links, and the shell
+    // decides only whether the destination URL is safe to host.
+    config.preferences.javaScriptCanOpenWindowsAutomatically = YES;
     
     WKWebView *wv = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:self.wkWebview.frame configuration:config];
     [LEANUtilities configureWebView:wv];
@@ -847,28 +851,56 @@ static NSInteger _currentWindows = 0;
     return self.lastNavBarBottomY;
 }
 
+// Height of the system status area the shell must stay clear of. The root
+// view's own top safe-area inset is authoritative: it is correct on every
+// device class (notch, Dynamic Island, iPad, no-inset) and after rotation.
+// The legacy status-bar frame is only a first-layout fallback, for the moment
+// before UIKit has resolved insets.
+- (CGFloat)systemTopInset {
+    CGFloat inset = self.view.safeAreaInsets.top;
+    if (inset <= 0) {
+        CGSize statusSize = [UIApplication sharedApplication].currentStatusBarFrame.size;
+        inset = MIN(statusSize.height, statusSize.width);
+        if (inset == 40) inset = 20; // pre-iPhone X double-height status bar
+    }
+    return inset;
+}
+
 - (void)applyStatusBarOverlay {
-    CGFloat statusBarHeight = [UIApplication sharedApplication].currentStatusBarFrame.size.height;
-        
+    CGFloat statusInset = [self systemTopInset];
+
     // Top guide is equal to super view (below top navbar)
     if ([LEANUtilities isGlassDesignEnabled]) {
-        self.topGuideConstraint.constant = self.statusBarOverlay ? 0 : statusBarHeight;
+        self.topGuideConstraint.constant = self.statusBarOverlay ? 0 : statusInset;
         
         if (self.isShowingTopNavBar) {
             CGFloat topInset = self.navigationController.navigationBar.frame.size.height;
             if (self.statusBarOverlay) {
-                topInset += statusBarHeight;
+                topInset += statusInset;
             }
             self.wkWebview.scrollView.contentInset = UIEdgeInsetsMake(topInset, 0, 0, 0);
         }
     }
     else {
-        CGFloat topInset = statusBarHeight;
+        CGFloat topInset = statusInset;
         if (self.isShowingTopNavBar) {
             topInset = [self getNavigationBarBottomY];
         }
+        // Non-overlay mode (the shipped default): the web view's top edge sits
+        // below the system status area, so page content — including any sticky
+        // header the site renders — can never be hidden under the status bar,
+        // camera cutout or system indicators. Overlay mode keeps the full-bleed
+        // frame and lets the page paint into the safe area itself.
         self.topGuideConstraint.constant = self.statusBarOverlay ? 0 : topInset;
     }
+}
+
+- (void)viewSafeAreaInsetsDidChange {
+    [super viewSafeAreaInsetsDidChange];
+    // Insets change on rotation, on iPad multitasking and during launch.
+    // Re-deriving the top guide here is what keeps the layout correct without
+    // hard-coded per-device offsets.
+    [self applyStatusBarOverlay];
 }
 
 - (void)adjustInsets
@@ -1350,19 +1382,12 @@ static NSInteger _currentWindows = 0;
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction preferences:(nonnull WKWebpagePreferences *)preferences decisionHandler:(nonnull void (^)(WKNavigationActionPolicy, WKWebpagePreferences * _Nonnull))decisionHandler  API_AVAILABLE(ios(13.0)) {
     BOOL shouldModifyRequest = [self.customHeadersManager shouldModifyRequest:navigationAction.request webview:webView];
     
-    // Let target=_blank requests reach createWebViewWithConfiguration:, where
-    // the popup rate limit, explicit URL rules, and isolated web-view policy apply.
+    // `target="_blank"` links, form targets and window.open() arrive with no
+    // target frame. Hand them to WebKit's new-window path instead of cancelling
+    // them or rerouting them into this view: createWebViewWithConfiguration: is
+    // the only place that receives the configuration WebKit itself built for
+    // the new window (same process pool and website data store).
     if (navigationAction.targetFrame == nil) {
-        if (![GoNativeAppConfig sharedAppConfig].enableWindowOpen) {
-            // Preserve the configured single-window behavior. This path also
-            // runs the normal URL-rule checks before loading into this view.
-            [self handleNewWindowRequest:navigationAction.request initialWebview:nil];
-            decisionHandler(WKNavigationActionPolicyCancel, preferences);
-            return;
-        }
-        // Allow the action to reach createWebViewWithConfiguration:, where
-        // LEANPopupGuard distinguishes script requests and applies first-party
-        // in-page routing versus third-party popup blocking.
         decisionHandler(WKNavigationActionPolicyAllow, preferences);
         return;
     }
@@ -2021,10 +2046,8 @@ static NSInteger _currentWindows = 0;
         self.fileWriterSharer.webView = newView;
         [self addScriptMessageHandlersInWebView:self.wkWebview];
         
-        // Native content blocking (ads/trackers/popups rule lists). Toggling
-        // a category later only swaps rule lists on this content controller;
-        // it never reloads the page or touches cookies/storage.
-        [[LEANContentBlocker shared] applyToWebView:self.wkWebview];
+        // No content rule lists, no injected page-modifying scripts: the web
+        // view loads the site the same way a browser would.
     } else {
         return;
     }
@@ -2501,54 +2524,36 @@ static NSInteger _currentWindows = 0;
 }
 
 - (WKWebView*)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures {
-    // Native popup policy (LEANPopupGuard): first-party scripted windows are
-    // routed in-page; third-party scripted popunders remain blocked; trusted
-    // user-initiated popups receive one managed in-app window after consent.
-    // The separate window's delegate restricts schemes and chains.
-    // WKNavigationTypeLinkActivated is the native, user-activated link signal.
-    // Script calls to window.open remain blocked regardless of page messages.
-    BOOL isUserGesture = navigationAction.navigationType == WKNavigationTypeLinkActivated;
-    NSURL *initiatorURL = navigationAction.sourceFrame.request.URL;
-    LEANPopupDecision decision = [[LEANPopupGuard shared] decisionForRequestURL:navigationAction.request.URL
-                                                                  isUserGesture:isUserGesture
-                                                                   initiatorURL:initiatorURL];
-    // Blocked attempts feed the flood cooldown. Allowed attempts are recorded
-    // only after an actual managed view has been allocated below.
-    if (decision == LEANPopupDecisionBlock) {
-        [[LEANPopupGuard shared] recordDecision:decision forRequestURL:navigationAction.request.URL];
-    }
-    
-    if (decision == LEANPopupDecisionBlock) {
-        NSLog(@"[PopupGuard] blocked window request (no URL logged)");
-        [self showWebview];
-        // Rejections are terminal; do not create a modal path that could
-        // override the configured URL policy or show an ad-triggered prompt.
-        return nil;
-    }
-    
-    if (decision == LEANPopupDecisionRedirectInPage) {
-        NSLog(@"[PopupGuard] routing first-party window request in page");
-        if ([self shouldLoadRequest:navigationAction.request isMainFrame:YES isUserAction:NO hideWebview:NO windowOpen:NO]) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                [self loadRequest:navigationAction.request];
-            });
-        }
-        [self showWebview];
-        return nil;
-    }
-    
-    if (![self.regexRulesManager shouldHandleRequest:navigationAction.request isUserInitiated:YES]) {
-        // Regex policy may deliberately route this to the system browser or
-        // block it; do not create a second in-app window in either case.
+    // WebKit's new-window delegate. Both `target="_blank"` links and script
+    // window.open() calls land here, with the configuration WebKit built from
+    // this view. Returning a real WKWebView keeps the page's window reference
+    // valid so the site's own close/completion handlers run.
+    //
+    // The shell no longer suppresses, rate-limits, reroutes or asks consent for
+    // new windows: that was app-specific interference with ordinary website
+    // behavior. Only the URL scheme is policed — javascript:, file:, data:,
+    // blob: and vendor app schemes are rejected here rather than handed to the
+    // system, because a web page may not launch arbitrary external commands.
+    NSURL *url = navigationAction.request.URL;
+    BOOL blank = [url.absoluteString isEqualToString:@"about:blank"];
+    NSString *scheme = url.scheme.lowercaseString;
+    BOOL webURL = [@[@"http", @"https"] containsObject:scheme] && url.host.length > 0;
+    if (!blank && !webURL) {
+        NSLog(@"[Navigation] rejected unsupported new-window scheme (destination redacted)");
         [self showWebview];
         return nil;
     }
 
-    // User-initiated links and window.open calls enter one closable, isolated
-    // in-app browser. Destination consent is enforced before the first request.
     [self showWebview];
-    WKWebView *popup = [self.windowsManager createApprovedPopupWithConfiguration:configuration request:navigationAction.request loadRequest:NO];
-    if (popup) [[LEANPopupGuard shared] recordDecision:LEANPopupDecisionAllowNewWindow forRequestURL:navigationAction.request.URL];
+    WKWebView *popup = [self.windowsManager createPopupWebViewWithConfiguration:configuration
+                                                                        request:navigationAction.request
+                                                                    loadRequest:NO];
+    if (!popup) {
+        // No window was created (a window is already open, or a modal is up).
+        // The main page must stay fully usable rather than appear stuck.
+        NSLog(@"[Navigation] new window deferred; page remains interactive");
+        [self showWebview];
+    }
     return popup;
 }
 
@@ -2985,20 +2990,26 @@ static NSInteger _currentWindows = 0;
 
 - (void)viewWillLayoutSubviews
 {
-    if (self.statusBarBackground) {
-        // fix sizing (usually because of rotation) when navigation bar is hidden
-        CGSize statusSize = [UIApplication sharedApplication].currentStatusBarFrame.size;
-        CGFloat height = MIN(statusSize.height, statusSize.width);
-        // fix for double height status bar on non-iPhoneX
-        if (height == 40) {
-            height = 20;
+    if (self.statusBarBackground || self.blurEffectView) {
+        CGRect strip;
+        if (self.statusBarOverlay) {
+            // Overlay mode: the strip is painted over web content, so keep the
+            // status-bar-frame sizing (it also handles landscape swaps).
+            CGSize statusSize = [UIApplication sharedApplication].currentStatusBarFrame.size;
+            CGFloat height = MIN(statusSize.height, statusSize.width);
+            // fix for double height status bar on non-iPhoneX
+            if (height == 40) {
+                height = 20;
+            }
+            strip = CGRectMake(0, 0, MAX(statusSize.height, statusSize.width), height);
+        } else {
+            // Non-overlay mode: the system strip the shell exposes is exactly
+            // the top safe-area inset of the root view — no device constants,
+            // and automatically correct after rotation.
+            strip = CGRectMake(0, 0, self.view.bounds.size.width, self.view.safeAreaInsets.top);
         }
-        CGFloat width = MAX(statusSize.height, statusSize.width);
-        self.statusBarBackground.frame = CGRectMake(0, 0, width, height);
-        
-        if (self.blurEffectView) {
-            self.blurEffectView.frame = CGRectMake(0, 0, width, height);
-        }
+        if (self.statusBarBackground) self.statusBarBackground.frame = strip;
+        if (self.blurEffectView) self.blurEffectView.frame = strip;
     }
     [self adjustInsets];
 }

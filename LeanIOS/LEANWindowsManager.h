@@ -13,10 +13,14 @@
 - (instancetype)initWithWvc:(LEANWebViewController *)wvc;
 - (void)openUrl:(NSURL *)url mode:(NSString *)mode;
 - (void)openUrl:(NSURL *)url mode:(NSString *)mode isUserInitiated:(BOOL)isUserInitiated;
-/// One bounded, explicitly approved window. Uses WebKit's supplied configuration
-/// (cookies/process pool/preferences) but never installs the app's native bridge.
-- (WKWebView *)createApprovedPopupWithConfiguration:(WKWebViewConfiguration *)configuration
+
+/// Hosts the window WebKit asked for in
+/// webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:.
+/// Uses WebKit's supplied configuration (same process pool, website data store
+/// and preferences) but never installs the app's native bridge into the
+/// site-opened window. Returns nil when the request cannot be hosted.
+- (WKWebView *)createPopupWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
                                            request:(NSURLRequest *)request
-                                        loadRequest:(BOOL)loadRequest;
+                                       loadRequest:(BOOL)loadRequest;
 - (void)closePopup;
 @end

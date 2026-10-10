@@ -184,6 +184,9 @@
         
         WKWebViewConfiguration *config = [[NSClassFromString(@"WKWebViewConfiguration") alloc] init];
         config.processPool = [LEANUtilities wkProcessPool];
+        // Match the shell's web view: script window.open() must reach the
+        // UIDelegate instead of being suppressed by a WebKit default.
+        config.preferences.javaScriptCanOpenWindowsAutomatically = YES;
         WKWebView *webview = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:CGRectZero configuration:config];
         [LEANUtilities configureWebView:webview];
         webview.navigationDelegate = self;

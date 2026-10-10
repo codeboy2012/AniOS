@@ -4,9 +4,10 @@
 //
 //  WKWebView compatibility audit, run inside the real app against the live
 //  https://ani.pm page. Verifies web-platform features the shell must leave
-//  working (storage, dialogs, element fullscreen) and records evidence about
-//  the injected ad-block script's potential interference (capture-phase click
-//  blocker, popup-class element removal) on the runtime DOM.
+//  working (storage, dialogs, element fullscreen), records the runtime DOM
+//  surface, and asserts that nothing the shell injects takes over page
+//  navigation (no window.open replacement, no click cancelation, no element
+//  removal).
 //
 //  Threading: XCTest test methods run on the main thread; everything here is
 //  executed inline on main or observed via main-runloop polling — the same
@@ -178,6 +179,51 @@ static NSString * const kCompatDiag = @"[CompatDiag]";
         "})" handler:^(NSString *r, NSError *e){ dom = r; }];
     NSLog(@"%@ live-site DOM surface: %@", kCompatDiag, dom);
     XCTAssertTrue([dom hasPrefix:@"{"], @"DOM probe failed: %@", dom);
+}
+
+// The shell must not own page navigation. This runs against the real page and
+// inspects exactly what the app injected into it.
+- (void)test_21_injectedScriptsDoNotTakeOverPageNavigation
+{
+    [self waitForWebviewWithTimeout:30];
+    XCTAssertNotNil(self.webview);
+    [self waitForShellSettledWithTimeout:60 line:__LINE__];
+
+    WKUserContentController *controller = self.webview.configuration.userContentController;
+    XCTAssertNotNil(controller, @"the shell must expose a user content controller");
+    NSArray<WKUserScript *> *scripts = controller.userScripts;
+    NSLog(@"%@ injected user scripts: %lu", kCompatDiag, (unsigned long)scripts.count);
+
+    NSArray<NSString *> *forbidden = @[@"window.open",
+                                      @"preventDefault",
+                                      @"stopPropagation",
+                                      @"querySelectorAll",
+                                      @"elementFromPoint",
+                                      @"addEventListener('click'",
+                                      @"addEventListener(\"click\""];
+    for (WKUserScript *script in scripts) {
+        NSString *source = script.source ?: @"";
+        for (NSString *pattern in forbidden) {
+            XCTAssertEqual([source rangeOfString:pattern].location, NSNotFound,
+                @"an injected script contains '%@': the shell must not replace window.open, "
+                @"cancel page clicks, or delete page elements", pattern);
+        }
+    }
+
+    // window.open on the live page must still be the platform implementation.
+    // A shell wrapper (the classic popup-blocker injection) would stringify as
+    // its own JS source instead of "[native code]".
+    __block NSString *openKind = nil;
+    [self runJS:@"(function(){ try { return String(window.open).indexOf('[native code]') >= 0 ? 'native' : String(window.open).slice(0, 120); } catch(e) { return 'error:' + e; } })()"
+        handler:^(NSString *r, NSError *e){ openKind = r; }];
+    NSLog(@"%@ window.open implementation: %@", kCompatDiag, openKind);
+    XCTAssertEqualObjects(openKind, @"native",
+        @"window.open must be the browser implementation, not a shell replacement: %@", openKind);
+
+    // No content rule lists are installed by the app: blocking page resources
+    // is not the shell's job.
+    XCTAssertNil(NSClassFromString(@"LEANContentBlocker"));
+    XCTAssertNil(NSClassFromString(@"LEANPopupGuard"));
 }
 
 @end
