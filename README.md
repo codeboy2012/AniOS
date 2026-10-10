@@ -168,7 +168,7 @@ itself cannot be verified or changed through this diagnostics API.
 | `Unrecognized feature: 'airplay'` | WebKit ignores an iframe `allow` permission it doesn't implement; playback unaffected | Harmless console noise; website-side. No native AirPlay code added. |
 | `allow takes precedence over allowfullscreen` | iframe markup warning from the remote player | Website-side, no functional impact in-app. |
 | `postMessage target origin ('https://embed.settlar.io') ≠ 'https://ani.pm'` | Player integration quirk inside the embedded player; WebKit logs it when the iframe posts to a mismatched window | Website-side. Deliberately NOT "worked around" by relaxing origin checks. |
-| CSP violation for cloudflareinsights in embeds | The remote embed's own CSP blocks the beacon we already block at rule level | Intentional; no native change. |
+| CSP violation for cloudflareinsights in embeds | The remote embed's own CSP blocks the beacon | Website-side; the shell adds no rule of its own. |
 | Preload warning (cover image) | Site's own `<link rel=preload>` heuristic warning | Harmless; website-side. |
 
 ## Test suite
