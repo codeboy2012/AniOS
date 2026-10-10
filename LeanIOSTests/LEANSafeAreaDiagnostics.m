@@ -257,7 +257,7 @@ static NSString * const kSafeAreaDiag = @"[SafeAreaDiag]";
     UIView *strip = [self.shell valueForKey:@"statusBarBackground"];
     XCTAssertNotNil(strip, @"non-overlay mode must draw a status-bar surface instead of leaving a transparent band");
     XCTAssertFalse(strip.userInteractionEnabled, @"the strip is visual only; taps must fall through");
-    XCTAssertEqualWithAccuracy(strip.backgroundColor.alpha, 1.0, 0.01,
+    XCTAssertEqualWithAccuracy(CGColorGetAlpha(strip.backgroundColor.CGColor), 1.0, 0.01,
         @"the status-bar surface must be opaque, not a transparent overlay over page content");
     XCTAssertEqualWithAccuracy(CGRectGetHeight(strip.frame), topInset, 1.0,
         @"the status-bar surface must cover exactly the top safe-area inset");

@@ -33,7 +33,7 @@
 
 // The manager's delegate conformance lives in its implementation file, so the
 // methods the tests drive directly are declared here.
-@interface LEANWindowsManager (PopupDiagnostics) <WKNavigationDelegate>
+@interface LEANWindowsManager (PopupDiagnostics) <WKNavigationDelegate, WKUIDelegate>
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error;
 - (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation;
 @end
@@ -165,7 +165,7 @@
     XCTAssertEqual(popup.UIDelegate, self.manager);
     XCTAssertEqual(popup.configuration.websiteDataStore, self.webView.configuration.websiteDataStore,
                    @"the window must share the shell's persistent data store so cookies/auth carry over");
-    XCTAssertEqual(popup.configuration.processPool, self.webView.configuration.processPool);
+    XCTAssertTrue(popup.configuration.websiteDataStore.isPersistent);
     XCTAssertEqual(popup.configuration.userContentController.userScripts.count, 0,
                    @"the site-opened window must not get the app's native bridge scripts");
 
