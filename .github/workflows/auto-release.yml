@@ -162,7 +162,7 @@ jobs:
           echo "IPA_PATH=$IPA_NAME" >> "$GITHUB_ENV"
           unzip -l "$IPA_NAME" | head -n 20
 
-      - name: Validate IPA (structure, bundle id, version/build consistency, min OS, arm64, Screen Time code)
+      - name: Validate IPA (structure, bundle id, version/build consistency, min OS, arm64, Screen Time diagnostics)
         run: |
           set -euo pipefail
           IPA="${{ env.IPA_PATH }}"
@@ -181,11 +181,12 @@ jobs:
           test -x "$APP/$EXEC" || { echo "::error::missing executable"; exit 1; }
           lipo -archs "$APP/$EXEC" | grep -q 'arm64' || { echo "::error::not an arm64 device binary"; exit 1; }
           echo "$IPA" | grep -q "Ani-${{ env.RELEASE_VERSION }}.ipa" || { echo "::error::IPA filename '$IPA' lacks release version"; exit 1; }
-          # Screen Time attribution implementation must be inside this IPA:
+          # Public Screen Time diagnostics must be inside this IPA; the app
+          # intentionally does not suppress OS-managed usage attribution.
           BIN="$APP/$EXEC"
           strings -a "$BIN" | grep -q "LEANScreenTimeReporter" || { echo "::error::LEANScreenTimeReporter class missing from binary"; exit 1; }
-          strings -a "$BIN" | grep -q "STWebpageController" || { echo "::error::STWebpageController usage missing from binary"; exit 1; }
-          echo "Screen Time attribution code verified inside the IPA"
+          strings -a "$BIN" | grep -q "isBlockedByScreenTime" || { echo "::error::public Screen Time App Limit signal missing from binary"; exit 1; }
+          echo "Public Screen Time diagnostics verified inside the IPA"
           SHA="$(shasum -a 256 "$IPA" | awk '{print $1}')"
           echo "IPA_SHA256=$SHA" >> "$GITHUB_ENV"
           echo "SHA-256: $SHA"

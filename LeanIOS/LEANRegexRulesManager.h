@@ -13,4 +13,5 @@
 - (instancetype)initWithWvc:(LEANWebViewController *)wvc;
 - (void)handleUrl:(NSURL *)url query:(NSDictionary*)query;
 - (BOOL)shouldHandleRequest:(NSURLRequest *)request;
+- (BOOL)shouldHandleRequest:(NSURLRequest *)request isUserInitiated:(BOOL)isUserInitiated;
 @end

@@ -7,6 +7,13 @@
 
 #import "LEANPopupGuard.h"
 
+@interface LEANPopupGuard ()
+@property (strong, nonatomic) NSMutableArray<NSDate *> *recentPopupTimestamps;
+@property (assign, nonatomic) NSInteger consecutiveBlockedCount;
+@property (strong, nonatomic) NSDate *mutedUntil;
+@property (assign, nonatomic) NSInteger blockedTotal;
+@end
+
 NSString * const LEANPopupGuardDecisionLoggingKey = @"LEANPopupGuardDecisionLogging";
 
 // Tuning constants (documented in README "Popup blocking"):
@@ -14,13 +21,6 @@ static const NSInteger kMaxPopupsPerWindow = 5;          // per rolling 60s wind
 static const NSTimeInterval kRollingWindowSeconds = 60.0;
 static const NSInteger kMaxConsecutiveBlocked = 8;       // triggers cooldown
 static const NSTimeInterval kCooldownSeconds = 120.0;    // mutes popup creation from script
-
-@interface LEANPopupGuard ()
-@property (strong, nonatomic) NSMutableArray<NSDate *> *recentPopupTimestamps;
-@property (assign, nonatomic) NSInteger consecutiveBlockedCount;
-@property (strong, nonatomic) NSDate *mutedUntil;
-@property (assign, nonatomic) NSInteger blockedTotal;
-@end
 
 @implementation LEANPopupGuard
 
@@ -72,18 +72,26 @@ static const NSTimeInterval kCooldownSeconds = 120.0;    // mutes popup creation
 {
     NSDate *now = [NSDate date];
 
+    // The rolling limit applies to all new windows, including first-party.
+    // Mute state is considered below, after URL scheme validation.
+    if (isUserGesture) [self pruneRollingWindow:now];
+    if (!requestURL) return LEANPopupDecisionBlock;
+    NSString *scheme = requestURL.scheme.lowercaseString;
+    if (![@[@"https", @"http"] containsObject:scheme] && ![requestURL.absoluteString isEqualToString:@"about:blank"]) return LEANPopupDecisionBlock;
+
     // 1. First-party destinations are never blocked as popups. They are
     //    routed into the existing web view when script-initiated (no blank
-    //    window, no stacking), and allowed as a normal new window when the
-    //    user explicitly tapped a target=_blank link.
+    //    window, no stacking), and allowed as a normal new window when WebKit
+    //    reports an activated link navigation.
     if ([LEANPopupGuard isFirstPartyHost:requestURL.host]) {
+        if (isUserGesture && (self.recentPopupTimestamps.count >= kMaxPopupsPerWindow || [self isMuted:now])) return LEANPopupDecisionBlock;
         return isUserGesture ? LEANPopupDecisionAllowNewWindow : LEANPopupDecisionRedirectInPage;
     }
 
-    // 2. User-gesture window creation is legitimate (e.g. a link the user
-    //    tapped that opens a new tab). The rolling rate limit and the loop
+    // 2. Link-activated window creation is legitimate. The rolling rate
     //    cooldown apply: a page that floods window.open gets its window
-    //    creation muted (see recordDecision), so repeated taps cannot stack
+    //    creation muted (see recordDecision), so repeated link activations
+    //    cannot stack arbitrary windows.
     //    arbitrary third-party windows.
     if (isUserGesture) {
         [self pruneRollingWindow:now];
@@ -94,12 +102,8 @@ static const NSTimeInterval kCooldownSeconds = 120.0;    // mutes popup creation
         return LEANPopupDecisionAllowNewWindow;
     }
 
-    // 3. From here on: script-initiated (no user gesture) third-party
-    //    requests — the classic popunder pattern (e.g. ani.pm's
-    //    d318g…cloudfront.net/?zapgd loader). Always suppressed: window.open
-    //    returns null to the page, no window is created, playback and
-    //    in-page navigation are unaffected. Legitimate new-window flows on
-    //    a first-party page are covered by the RedirectInPage path above.
+    // Third-party requests without WebKit-recognized link activation remain
+    // blocked, including advertising popunders and programmatic redirects.
     return LEANPopupDecisionBlock;
 }
 

@@ -46,6 +46,10 @@
 }
 
 - (BOOL)shouldHandleRequest:(NSURLRequest *)request {
+    return [self shouldHandleRequest:request isUserInitiated:NO];
+}
+
+- (BOOL)shouldHandleRequest:(NSURLRequest *)request isUserInitiated:(BOOL)isUserInitiated {
     NSURL *url = [request URL];
     NSString *urlString = [url absoluteString];
     NSString* hostname = [url host];
@@ -57,14 +61,14 @@
         NSString *mode = matchResult[@"mode"];
         
         if ([mode isKindOfClass:[NSString class]] && ![mode isEqualToString:@"internal"]) {
-            [self.windowsManager openUrl:request.URL mode:mode];
+            [self.windowsManager openUrl:request.URL mode:mode isUserInitiated:isUserInitiated];
             return NO;
         }
     } else  {
         NSString *initialHost = [GoNativeAppConfig sharedAppConfig].initialHost;
         
         if (![hostname isEqualToString:initialHost] && ![hostname hasSuffix:[@"." stringByAppendingString:initialHost]]) {
-            [self.windowsManager openUrl:request.URL mode:@"external"];
+            [self.windowsManager openUrl:request.URL mode:@"external" isUserInitiated:isUserInitiated];
             return NO;
         }
     }

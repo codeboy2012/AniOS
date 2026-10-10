@@ -75,20 +75,18 @@
     XCTAssertFalse([LEANContentBlocker isAllowlistedPlaybackOrFirstPartyURL:nil]);
 }
 
-// Policy matrix: user-intent window.open is allowed; script popup is
-// allowed once then blocked; first-party script popup redirects in page.
+// Policy matrix: only WebKit-recognized user activation allows a new window;
+// script popups stay blocked, while first-party scripted destinations route in-page.
 - (void)test_52_popupPolicyMatrix
 {
     NSURL *thirdParty = [NSURL URLWithString:@"https://ads.example.com/popup"];
     NSURL *firstParty = [NSURL URLWithString:@"https://ani.pm/watch/1"];
 
-    // User tap on a target=_blank link: allow (legitimate navigation).
+    // WebKit identifies an activated target=_blank link as a user gesture.
     XCTAssertEqual([[LEANPopupGuard shared] decisionForRequestURL:thirdParty isUserGesture:YES initiatorURL:[NSURL URLWithString:@"https://ani.pm/"]],
                    LEANPopupDecisionAllowNewWindow);
 
-    // Script-initiated third-party popups (the popunder pattern) are always
-    // suppressed — window.open returns null to the page; playback and
-    // navigation are unaffected. No free first popup.
+    // Script-initiated third-party popups remain blocked.
     XCTAssertEqual([[LEANPopupGuard shared] decisionForRequestURL:thirdParty isUserGesture:NO initiatorURL:[NSURL URLWithString:@"https://ani.pm/"]],
                    LEANPopupDecisionBlock);
     [[LEANPopupGuard shared] recordDecision:LEANPopupDecisionBlock forRequestURL:thirdParty];
@@ -118,18 +116,26 @@
     // 8 consecutive blocks reached the cooldown trigger.
     XCTAssertEqual([guard popupsBlockedTotal], 8);
 
-    // After the cooldown trigger, script popups stay blocked everywhere.
+    // After the cooldown trigger, new windows stay blocked everywhere.
     XCTAssertEqual([guard decisionForRequestURL:[NSURL URLWithString:@"https://other.example.com/x"] isUserGesture:NO initiatorURL:nil],
                    LEANPopupDecisionBlock,
                    @"script popups stay muted during cooldown");
     [guard recordDecision:LEANPopupDecisionBlock forRequestURL:thirdParty];
 
-    // User-gesture windows are ALSO muted during cooldown (loop hardening).
+    // User-gesture windows are also muted during cooldown (loop hardening).
     XCTAssertEqual([guard decisionForRequestURL:thirdParty isUserGesture:YES initiatorURL:nil],
                    LEANPopupDecisionBlock,
                    @"user-gesture windows must be muted after a popup flood");
     [guard recordDecision:LEANPopupDecisionBlock forRequestURL:thirdParty];
     XCTAssertEqual([guard popupsBlockedTotal], 10, @"every recorded block must count toward the total");
+}
+
+- (void)test_55_invalidSchemesAreBlockedBeforeFirstPartyRouting
+{
+    LEANPopupGuard *guard = [LEANPopupGuard shared];
+    XCTAssertEqual([guard decisionForRequestURL:[NSURL URLWithString:@"javascript:alert(1)"] isUserGesture:YES initiatorURL:nil], LEANPopupDecisionBlock);
+    XCTAssertEqual([guard decisionForRequestURL:[NSURL URLWithString:@"file:///etc/passwd"] isUserGesture:YES initiatorURL:nil], LEANPopupDecisionBlock);
+    XCTAssertEqual([guard decisionForRequestURL:[NSURL URLWithString:@"https://ani.pm.evil.test"] isUserGesture:NO initiatorURL:nil], LEANPopupDecisionBlock);
 }
 
 // Settings round-trip through persisted defaults.

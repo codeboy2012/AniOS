@@ -93,73 +93,63 @@ Categories (each a bundled JSON resource, independently toggleable, all default 
 
 Toggles live in **sidebar → "Content Blocking"** (ads / trackers / popups), persist in `NSUserDefaults`, and apply instantly to all live web views by swapping rule lists — pages are never reloaded and cookies/storage are untouched, so logging in state and sessions survive toggling.
 
-## Popup blocking (native)
+## Popup and new-window policy (native)
 
-`LEANPopupGuard` classifies every `window.open`/`target=_blank` request (via `WKUIDelegate.createWebViewWith...`):
+Page JavaScript is not patched: the bundled `customJS` no longer replaces
+`window.open`, cancels anchor clicks, or deletes elements by name, so an
+interstitial's own completion/close handlers are able to run.
 
-- **User-tapped** target=_blank links → open a new window normally (rate limit: 5/rolling 60s to prevent runaway stacking).
-- **Script-initiated popup to ani.pm** → redirected into the existing web view (no blank window, no history pollution).
-- **Script-initiated popup to third-party ad infrastructure** → suppressed at the WebKit layer (`return nil`): the page's `window.open` returns null, no window or process is ever created, and nothing is presented.
-- **Popup loops** → 8 consecutive blocked attempts mutes script-initiated popups for 120 s.
+What handles a new window depends on `general.enableWindowOpen` in
+`appConfig.json` (currently `false` in the shipped config):
 
-Everything is logged with the `[PopupGuard]` prefix for diagnostics.
+- **Shipped configuration (`enableWindowOpen: false`, single window):** WebKit
+  cancels every `target=_blank`/`window.open` action in
+  `decidePolicyForNavigationAction:`, and the shell routes the request through
+  `handleNewWindowRequest:` → the app's own URL rules
+  (`navigation.regexInternalExternal`, whose first rule blocks all non-`ani.pm`
+  URLs). First-party destinations load in the shell; configured `blocked` rules
+  are terminal, are never retried through the window handler, and cannot create
+  a redirect loop.
+- **`enableWindowOpen: true`:** new windows reach WebKit's UI-delegate boundary,
+  where `LEANPopupGuard` decides. Script-initiated third-party windows are
+  rejected without presenting an alert or changing the current page;
+  first-party script windows route through the shell; user-activated new
+  windows open one managed in-app browser at a time (5 allowed per rolling
+  60 seconds). That browser shares the app's normal website data store but
+  receives a fresh user-content controller with no Ani native bridge; HTTP(S)
+  origins are confirmed before loading and again when the page navigates to
+  another origin, and non-web schemes and popup chains are rejected. Screen
+  Time restrictions remain enabled.
 
-## Screen Time attribution (app-only)
+`LEANPopupGuard` is a policy-only object (it creates no WebKit objects), so its
+full decision matrix is unit-tested directly; the managed-browser lifecycle is
+tested through `LEANWindowsManager` even though the shipped config does not
+select that path.
 
-**Symptom that motivated this:** on iOS 26, Screen Time reported the `ani.pm`
-web domain as a separate activity alongside the Ani app, even though the user
-never left the app (no Safari UI, no external browser).
+The loading spinner is presentation-only: it never disables web-view touches.
+Successful loads, failures and cancellations all terminate the loading state;
+slow requests retain the existing page's touch and accessibility behavior.
 
-**Root cause (verified against Apple's own WebKit source and developer
-forums):** WebKit installs an internal `STWebpageController` (ScreenTime
-framework) for every WKWebView showing http(s) content while Screen Time
-restrictions are enforced, and that controller **records web usage for the
-visited domain** whenever the content is persistent and visible
-(`WKWebView.mm` → `suppressUsageRecording = (!dataStore.isPersistent ||
-!viewIsVisible)`). Ani must keep a **persistent** data store (login/session
-persistence), so WebKit's auto-suppression never fires and the domain gets a
-separate Screen Time entry. Apple's own API tests codify this
-(`ScreenTime/PersistentSession` → recording on; `NonPersistentSession` → off).
+## Screen Time behavior and diagnostics
 
-**What the app does (all public, documented API):**
+Ani uses a normal persistent `WKWebView` data store so login and site sessions
+continue to work. Website usage attribution, website App Limits and Content &
+Privacy restrictions are OS-managed; the app does not suppress usage recording,
+change cookies/storage to affect attribution, disable restrictions, or infer a
+restriction from undocumented WebKit error codes. The Settings UI may report a
+website alongside the app, and Ani cannot promise app-only attribution.
 
-- `LEANScreenTimeReporter` adopts Apple's public `STWebpageController`
-  (iOS 14+) the way Apple documents it for apps presenting web pages — one
-  webpage controller for the app's web content, pinned on top of it, `url`
-  kept in sync with main-frame commits — and sets
-  **`suppressUsageRecording = YES`**: the documented, supported statement that
-  this web page's usage must not be recorded as web usage. App usage
-  (`com.ani.pm.ios`) continues to be recorded by iOS exactly as before.
-- The ScreenTime framework is **not linked**: the class is resolved at runtime
-  (`NSClassFromString`) and every call is a no-op where the framework is
-  absent (iOS < 26 devices and all simulators). Zero link-time footprint, no
-  launch-time dyld risk on older iOS.
-- The attached system shield view is non-interactive and non-accessible, so
-  touches, media and accessibility behavior are unchanged.
-- Sidebar → **Content Blocking → "App-only Screen Time"** toggles the
-  adoption (default ON, persisted). Toggling never touches the web session.
+`LEANScreenTimeReporter` records only public observable status: the iOS 26+
+`WKWebView.isBlockedByScreenTime` signal when available, whether the data store
+is persistent, and an unclassified navigation error domain/code. It never logs
+full URLs or query strings. The Content Blocking menu's **About Screen Time**
+item explains that restriction settings are managed by the authorized device
+owner or guardian. Any App Limit or web-content filtering stays in force.
 
-**What this cannot do (hard limitation, honestly stated):** the app cannot
-edit Screen Time records, cannot spoof bundle identifiers, and cannot disable
-WebKit's internal recording engine directly (`screenTimeEnabled` is an
-internal WebKit preference; the only public lever that fully disables it — an
-ephemeral data store — would destroy login state and is therefore rejected).
-Whether iOS 26's Screen Time UI honors the app-adopted suppressed controller
-for every device state must be confirmed on a physical device:
-
-1. **Test A (baseline):** visit ani.pm in Safari, browse a few minutes, close
-   Safari, open Settings → Screen Time and note what appears for today.
-2. **Test B:** force-close Safari, use only the Ani app (browse, play video),
-   then check Screen Time: the **Ani app** should appear; **ani.pm should not
-   appear as a separate website entry**.
-3. **Test C:** repeat B with "App-only Screen Time" OFF in the sidebar to see
-   the difference in attribution behavior.
-
-If a residual `ani.pm` website entry still appears on a physical device, that
-is Apple's Screen Time subsystem independently attributing embedded web
-content and there is no supported API to prevent it for a persistent data
-store — the alternative is full native rendering of the content, which is a
-product decision, not a shell fix.
+For physical-device verification, compare ordinary browsing with a website App
+Limit configured by the device owner. Confirm the system-provided blocked state
+and that the app does not attempt to bypass it. Screen Time usage attribution
+itself cannot be verified or changed through this diagnostics API.
 
 ## Investigated console messages (dispositions)
 
@@ -177,9 +167,9 @@ product decision, not a shell fix.
 
 ## Test suite
 
-`AniTests` (18 tests) runs on every push and every release against the **live**
-`https://ani.pm` on a 4-device simulator matrix (Dynamic Island iPhone,
-notch iPhone, non-notch phone, iPad). Markers in `test.log`:
+The `AniTests` diagnostic suite runs on every push and every release against
+the **live** `https://ani.pm` on a 4-device simulator matrix (Dynamic Island
+iPhone, notch iPhone, non-notch phone, iPad). Markers in `test.log`:
 
 - `[Perf]` launch milestones; `[PerfDiag]` perf evidence
 - `[MediaDiag]` media/touch lifecycle (playback, touch matrix, fullscreen)
@@ -187,7 +177,7 @@ notch iPhone, non-notch phone, iPad). Markers in `test.log`:
 - `[SafeAreaDiag]` safe-area/Dynamic Island geometry (env == native insets)
 - `[LifeDiag]` idle quiescence (poller terminated, memory flat, cycles inert)
 - `[BlockDiag]` popup policy matrix, rule-resource validation, allowlist, settings round-trip
-- `[STAttribution]` Screen Time adoption lifecycle, suppression invariant, URL sync, toggle persistence
+- `[ScreenTimeDiag]` public App Limit status and persistent-store diagnostics; no attribution claim
 
 ## Security notes
 

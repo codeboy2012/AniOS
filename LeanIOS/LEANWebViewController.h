@@ -49,6 +49,7 @@ static NSString *kLEANWebViewControllerClearPools = @"co.median.ios.WebViewContr
 - (void) handleDeeplinkUrl:(NSURL *)url;
 - (void) handleJSBridgeFunctions:(id)data;
 - (void) handleJsNavigationUrl:(NSString *)url;
+- (WKWebViewConfiguration *)newPopupWebViewConfiguration;
 - (BOOL) handleNewWindowRequest:(NSURLRequest *)request initialWebview:(WKWebView *)initialWebview;
 - (void) runJavascriptWithCallback:(id)callback data:(NSDictionary*)data;
 - (void) triggerEvent:(NSString *)eventName data:(NSDictionary *)data;

@@ -192,10 +192,8 @@ static NSInteger _currentWindows = 0;
     [self becomeFirstResponder];
     [LEANPerf milestone:@"webview-controller-viewDidLoad"];
 
-    // Screen Time attribution: attach as early as possible so a suppressed
-    // webpage controller exists before the first page loads. No-op where the
-    // ScreenTime framework is unavailable. See LEANScreenTimeReporter.h.
-    [[LEANScreenTimeReporter sharedReporter] attachToWebView:self.view];
+    // WKWebView owns Screen Time enforcement. Do not install a duplicate
+    // webpage controller or claim app-only usage attribution.
     LEANWebViewController.currentWindows += 1;
     self.checkLoginSignup = YES;
     
@@ -1352,9 +1350,19 @@ static NSInteger _currentWindows = 0;
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction preferences:(nonnull WKWebpagePreferences *)preferences decisionHandler:(nonnull void (^)(WKNavigationActionPolicy, WKWebpagePreferences * _Nonnull))decisionHandler  API_AVAILABLE(ios(13.0)) {
     BOOL shouldModifyRequest = [self.customHeadersManager shouldModifyRequest:navigationAction.request webview:webView];
     
-    // is target="_blank" and we are allowing window open? Always accept, skipping logic. This makes
-    // target="_blank" behave like window.open
-    if (navigationAction.targetFrame == nil && [GoNativeAppConfig sharedAppConfig].enableWindowOpen) {
+    // Let target=_blank requests reach createWebViewWithConfiguration:, where
+    // the popup rate limit, explicit URL rules, and isolated web-view policy apply.
+    if (navigationAction.targetFrame == nil) {
+        if (![GoNativeAppConfig sharedAppConfig].enableWindowOpen) {
+            // Preserve the configured single-window behavior. This path also
+            // runs the normal URL-rule checks before loading into this view.
+            [self handleNewWindowRequest:navigationAction.request initialWebview:nil];
+            decisionHandler(WKNavigationActionPolicyCancel, preferences);
+            return;
+        }
+        // Allow the action to reach createWebViewWithConfiguration:, where
+        // LEANPopupGuard distinguishes script requests and applies first-party
+        // in-page routing versus third-party popup blocking.
         decisionHandler(WKNavigationActionPolicyAllow, preferences);
         return;
     }
@@ -1363,6 +1371,7 @@ static NSInteger _currentWindows = 0;
     BOOL shouldLoad = [self shouldLoadRequest:navigationAction.request isMainFrame:navigationAction.targetFrame.isMainFrame isUserAction:isUserAction hideWebview:YES windowOpen:NO];
     if (!shouldLoad) {
         decisionHandler(WKNavigationActionPolicyCancel, preferences);
+        if (!navigationAction.targetFrame || navigationAction.targetFrame.isMainFrame) [self showWebview];
         return;
     }
     
@@ -1790,10 +1799,13 @@ static NSInteger _currentWindows = 0;
         return NO;
     }
     
+    // Frames do not own the shell's loading state or controller stack.
+    if (!isMainFrame && !windowOpen) return YES;
+
     // external sites: don't launch if in iframe.
     if (isUserAction || (isMainFrame && ![[request URL] matchesPathOf:[self.currentRequest URL]])) {
         // first check regexInternalExternal
-        BOOL shouldHandleUrl = [self.regexRulesManager shouldHandleRequest:request];
+        BOOL shouldHandleUrl = [self.regexRulesManager shouldHandleRequest:request isUserInitiated:isUserAction];
         if (!shouldHandleUrl) {
             return NO;
         }
@@ -2103,9 +2115,7 @@ static NSInteger _currentWindows = 0;
         perfLoggedFirstCommit = YES;
         [LEANPerf milestone:@"first-page-commit"];
     }
-    // Keep the Screen Time webpage controller's URL in sync with the committed
-    // main frame (idempotent; no-op until a controller exists).
-    [[LEANScreenTimeReporter sharedReporter] updateURL:webView.URL];
+    NSLog(@"[ScreenTime] %@", [[LEANScreenTimeReporter sharedReporter] diagnosticsForWebView:webView error:nil]);
     [self didStartLoad];
 }
 
@@ -2173,7 +2183,7 @@ static NSInteger _currentWindows = 0;
     // isLoading alone is NOT sufficient: it also covers subresource streaming
     // (e.g. lazy feed images), which continues long after the page is shown
     // and must not resurrect the poller.
-    if (self.wkWebview.isLoading && !self.wkWebview.userInteractionEnabled) {
+    if (self.wkWebview.isLoading && self.startedLoading) {
         // Make sure the readyState poller is running. (didStartLoad skips
         // timer creation while in the background.)
         if (!self.timer) {
@@ -2434,6 +2444,12 @@ static NSInteger _currentWindows = 0;
     }
 }
 
+- (WKWebViewConfiguration *)newPopupWebViewConfiguration {
+    WKWebViewConfiguration *configuration = [self.wkWebview.configuration copy];
+    if (@available(iOS 14.0, *)) configuration.websiteDataStore = self.wkWebview.configuration.websiteDataStore;
+    return configuration;
+}
+
 - (BOOL)handleNewWindowRequest:(NSURLRequest *)request initialWebview:(WKWebView *)initialWebview {
     if (request) {
         BOOL shouldLoad = [self shouldLoadRequest:request isMainFrame:YES isUserAction:YES hideWebview:NO windowOpen:YES];
@@ -2485,42 +2501,55 @@ static NSInteger _currentWindows = 0;
 }
 
 - (WKWebView*)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures {
-    // Native popup policy (LEANPopupGuard):
-    //  - user-gesture window.open (tapped target=_blank link) → normal new
-    //    window flow (handleNewWindowRequest), rate-limited;
-    //  - first-party script-initiated popups → redirected INTO the existing
-    //    web view (no blank window, no stacking);
-    //  - third-party script-initiated popups → returning nil, which is
-    //    WebKit's clean suppression path: window.open returns null to the
-    //    page, no window object is created, no WebContent process is spawned
-    //    and nothing is ever presented. Loop protection and cooldowns live
-    //    in the guard.
-    BOOL isUserGesture = (navigationAction.navigationType == WKNavigationTypeLinkActivated);
+    // Native popup policy (LEANPopupGuard): first-party scripted windows are
+    // routed in-page; third-party scripted popunders remain blocked; trusted
+    // user-initiated popups receive one managed in-app window after consent.
+    // The separate window's delegate restricts schemes and chains.
+    // WKNavigationTypeLinkActivated is the native, user-activated link signal.
+    // Script calls to window.open remain blocked regardless of page messages.
+    BOOL isUserGesture = navigationAction.navigationType == WKNavigationTypeLinkActivated;
     NSURL *initiatorURL = navigationAction.sourceFrame.request.URL;
     LEANPopupDecision decision = [[LEANPopupGuard shared] decisionForRequestURL:navigationAction.request.URL
                                                                   isUserGesture:isUserGesture
                                                                    initiatorURL:initiatorURL];
-    [[LEANPopupGuard shared] recordDecision:decision forRequestURL:navigationAction.request.URL];
+    // Blocked attempts feed the flood cooldown. Allowed attempts are recorded
+    // only after an actual managed view has been allocated below.
+    if (decision == LEANPopupDecisionBlock) {
+        [[LEANPopupGuard shared] recordDecision:decision forRequestURL:navigationAction.request.URL];
+    }
     
     if (decision == LEANPopupDecisionBlock) {
-        NSLog(@"[PopupGuard] blocked script-initiated window to %@", navigationAction.request.URL);
+        NSLog(@"[PopupGuard] blocked window request (no URL logged)");
+        [self showWebview];
+        // Rejections are terminal; do not create a modal path that could
+        // override the configured URL policy or show an ad-triggered prompt.
         return nil;
     }
     
     if (decision == LEANPopupDecisionRedirectInPage) {
-        NSLog(@"[PopupGuard] redirecting first-party popup into the current web view: %@", navigationAction.request.URL);
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [self loadRequest:navigationAction.request];
-        });
+        NSLog(@"[PopupGuard] routing first-party window request in page");
+        if ([self shouldLoadRequest:navigationAction.request isMainFrame:YES isUserAction:NO hideWebview:NO windowOpen:NO]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self loadRequest:navigationAction.request];
+            });
+        }
+        [self showWebview];
         return nil;
     }
     
-    WKWebView *newWebview = [[NSClassFromString(@"WKWebView") alloc] initWithFrame:self.wkWebview.frame configuration:configuration];
-    BOOL handled = [self handleNewWindowRequest:navigationAction.request initialWebview:newWebview];
-    if (handled) {
-        return newWebview;
+    if (![self.regexRulesManager shouldHandleRequest:navigationAction.request isUserInitiated:YES]) {
+        // Regex policy may deliberately route this to the system browser or
+        // block it; do not create a second in-app window in either case.
+        [self showWebview];
+        return nil;
     }
-    return nil;
+
+    // User-initiated links and window.open calls enter one closable, isolated
+    // in-app browser. Destination consent is enforced before the first request.
+    [self showWebview];
+    WKWebView *popup = [self.windowsManager createApprovedPopupWithConfiguration:configuration request:navigationAction.request loadRequest:NO];
+    if (popup) [[LEANPopupGuard shared] recordDecision:LEANPopupDecisionAllowNewWindow forRequestURL:navigationAction.request.URL];
+    return popup;
 }
 
 -(void)webViewDidClose:(WKWebView *)webView
@@ -2649,8 +2678,11 @@ static NSInteger _currentWindows = 0;
     
     if ([GoNativeAppConfig sharedAppConfig].disableAnimations) return;
     
+    // Loading is presentation, not a modal touch shield. The current document
+    // remains usable during slow redirects, cancelled popups and streaming.
     self.wkWebview.alpha = self.hideWebviewAlpha;
-    self.wkWebview.userInteractionEnabled = NO;
+    self.wkWebview.userInteractionEnabled = YES;
+    self.wkWebview.accessibilityElementsHidden = NO;
     
     [self.loadingSpinnerManager startAnimationWithWvc:self];
     
@@ -2668,6 +2700,7 @@ static NSInteger _currentWindows = 0;
     [self.timer invalidate];
     self.timer = nil;
     self.wkWebview.userInteractionEnabled = YES;
+    self.wkWebview.accessibilityElementsHidden = NO;
     
     [self.loadingSpinnerManager stopAnimation];
     
@@ -2702,16 +2735,13 @@ static NSInteger _currentWindows = 0;
     [self.timer invalidate];
     self.timer = nil;
     [self.loadingSpinnerManager stopAnimation];
-    // Report the failed/erroneous state to the Screen Time controller as well.
-    // (iOS 26 WebKit error codes 104/105 include Screen Time blocks.)
-    if (isProvisional) {
-        [[LEANScreenTimeReporter sharedReporter] updateURL:nil];
-    }
+    // WKWebView.isBlockedByScreenTime is reported separately; numeric error
+    // codes are diagnostic only and are not treated as a restriction verdict.
     
-    // show webview unless navigation was canceled, which is most likely due to a different page being requested
-    if (![error.domain isEqualToString:NSURLErrorDomain] || error.code != NSURLErrorCancelled) {
-        [self showWebview];
-    }
+    // Cancellation is terminal too. Restore the existing page and stop the
+    // loading state rather than waiting for the failsafe timer.
+    [self showWebview];
+    NSLog(@"[Navigation] %@", [[LEANScreenTimeReporter sharedReporter] diagnosticsForWebView:self.wkWebview error:error]);
     
     if ([[error domain] isEqualToString:NSURLErrorDomain]) {
         if (![GoNativeAppConfig sharedAppConfig].iosShowOfflinePage)

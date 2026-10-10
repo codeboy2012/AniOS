@@ -162,10 +162,11 @@ static NSString * const kCompatDiag = @"[CompatDiag]";
         @"UIDelegate lacks prompt panel handler — window.prompt() would silently return null");
     NSLog(@"%@ UIDelegate JS dialog handlers present: %@", kCompatDiag, NSStringFromClass([uiDelegate class]));
 
-    // --- injected ad-block interference evidence on the runtime DOM ---
-    // The bundled customJS removes elements with popup/popunder in class/id
-    // and block click-defaults on non-ani.pm anchors. Record what actually
-    // exists on the live site so any future breakage is visible.
+    // --- DOM surface on the runtime DOM ---
+    // The bundled customJS is now a no-op comment: the shell no longer
+    // replaces window.open, cancels non-ani.pm anchor clicks, or deletes
+    // popup/popunder-named elements. Record what actually exists on the live
+    // site so a reintroduced name-based removal would be visible here.
     __block NSString *dom = nil;
     [self runJS:@"JSON.stringify({"
         "popupEls: document.querySelectorAll('[class*=\"popup\"],[id*=\"popup\"],[class*=\"popunder\"],[id*=\"popunder\"]').length,"
@@ -175,7 +176,7 @@ static NSString * const kCompatDiag = @"[CompatDiag]";
         "videos: document.querySelectorAll('video').length,"
         "forms: document.querySelectorAll('form').length"
         "})" handler:^(NSString *r, NSError *e){ dom = r; }];
-    NSLog(@"%@ live-site DOM interference surface: %@", kCompatDiag, dom);
+    NSLog(@"%@ live-site DOM surface: %@", kCompatDiag, dom);
     XCTAssertTrue([dom hasPrefix:@"{"], @"DOM probe failed: %@", dom);
 }
 

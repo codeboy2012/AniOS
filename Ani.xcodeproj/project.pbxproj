@@ -128,6 +128,7 @@ CAFEBABE1234567890ABCD01 /* LEANContentBlockerDiagnostics.m in Sources */ = {isa
 		F8A1462FC1376A6E6B229A4A /* AppTrackingTransparency.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 250D098F7CFC945B0692CEED /* AppTrackingTransparency.framework */; };
 		FD0B7C9BBFE8180C64A92FDF /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 41F6F019BE7F3F405C264CE3 /* CoreLocation.framework */; };
 		FE5D8AA16691907C690474CA /* LaunchScreenNoNav.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = C4C86F656007CC9B45DCBC4B /* LaunchScreenNoNav.storyboard */; };
+		A9D17A61B6354ACD89010002 /* LEANPopupNavigationDiagnostics.m in Sources */ = {isa = PBXBuildFile; fileRef = A9D17A61B6354ACD89010001 /* LEANPopupNavigationDiagnostics.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -317,6 +318,7 @@ AABBCCDDEEFF001122334499 /* blocker-popups.json */ = {isa = PBXFileReference; la
 		FB687D1D12D428ADD69DFEE7 /* TuistBundle+Ani.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TuistBundle+Ani.swift"; sourceTree = "<group>"; };
 		FED2737A1C5CD3FD06DD8688 /* GoNativeJSBridgeLibrary.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = GoNativeJSBridgeLibrary.js; sourceTree = "<group>"; };
 		FF75C65DF398344500F9BA32 /* TuistFonts+Ani.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TuistFonts+Ani.swift"; sourceTree = "<group>"; };
+		A9D17A61B6354ACD89010001 /* LEANPopupNavigationDiagnostics.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LEANPopupNavigationDiagnostics.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -387,6 +389,7 @@ AABBCCDDEEFF001122334499 /* blocker-popups.json */ = {isa = PBXFileReference; la
 				B2C3D4E5F60718293A4B5C6D /* LEANSafeAreaDiagnostics.m */,
 				D2E3F4A5B6C7D8E9F0123456 /* LEANLifecycleDiagnostics.m */,
 				32B261547CF0214A52592034 /* LEANScreenTimeDiagnostics.m */,
+				A9D17A61B6354ACD89010001 /* LEANPopupNavigationDiagnostics.m */,
 				CAFEBABE1234567890ABCD02 /* LEANContentBlockerDiagnostics.m */,
 				3A6D62CCDB02218934C17663 /* MedianIOSTests-Info.plist */,
 			);
@@ -725,6 +728,7 @@ AABBCCDDEEFF001122334499 /* blocker-popups.json */ = {isa = PBXFileReference; la
 				A1B2C3D4E5F60718293A4B /* LEANSafeAreaDiagnostics.m in Sources */,
 				D1E2F3A4B5C6D7E8F9012345 /* LEANLifecycleDiagnostics.m in Sources */,
 				2BBBD9879A9B364DA5E913A7 /* LEANScreenTimeDiagnostics.m in Sources */,
+				A9D17A61B6354ACD89010002 /* LEANPopupNavigationDiagnostics.m in Sources */,
 				CAFEBABE1234567890ABCD01 /* LEANContentBlockerDiagnostics.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

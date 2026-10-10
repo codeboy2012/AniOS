@@ -16,7 +16,6 @@
 #import "LEANProfilePicker.h"
 #import "LEANUtilities.h"
 #import "LEANContentBlocker.h"
-#import "LEANScreenTimeReporter.h"
 #import "GonativeIO-Swift.h"
 @import MedianIcons;
 
@@ -476,12 +475,13 @@
     toggle(@"Tracker blocking", [blocker trackersEnabled], ^(BOOL v) { [blocker setTrackersEnabled:v]; });
     toggle(@"Popup blocking", [blocker popupsEnabled], ^(BOOL v) { [blocker setPopupsEnabled:v]; });
     
-    // Screen Time attribution: when ON, the app declares to iOS (via Apple's
-    // public STWebpageController API) that its embedded ani.pm content must
-    // not be recorded as separate web-domain usage — usage is attributed to
-    // the app only. App usage itself is always recorded normally.
-    LEANScreenTimeReporter *stReporter = [LEANScreenTimeReporter sharedReporter];
-    toggle(@"App-only Screen Time", stReporter.attributionAdoptionEnabled, ^(BOOL v) { stReporter.attributionAdoptionEnabled = v; });
+    [sheet addAction:[UIAlertAction actionWithTitle:@"About Screen Time" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        UIAlertController *info = [UIAlertController alertControllerWithTitle:@"Screen Time applies to websites"
+            message:@"Ani uses WKWebView. iOS may record website usage, enforce website App Limits, or filter content independently. Ani cannot turn those controls off or guarantee app-only usage attribution. An authorized device owner or guardian manages restrictions in Settings."
+            preferredStyle:UIAlertControllerStyleAlert];
+        [info addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:info animated:YES completion:nil];
+    }]];
     
     [sheet addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"button-done", @"Done") style:UIAlertActionStyleCancel handler:nil]];
     

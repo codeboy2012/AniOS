@@ -2,24 +2,9 @@
 //  LEANScreenTimeDiagnostics.m
 //  AniTests
 //
-//  Screen Time web-usage attribution diagnostics, run inside the real app
-//  (same simulator matrix as the other diagnostics suites).
-//
-//  Contract being verified (see LEANScreenTimeReporter.h for the rationale):
-//
-//  1. The app adopts Apple's public STWebpageController for its web content
-//     with suppressUsageRecording = YES, so embedded ani.pm usage is not
-//     recorded as separate *web* usage — app usage (com.ani.pm.ios) continues
-//     to be recorded by iOS exactly as before.
-//  2. The adoption is gracefully inert on OS builds where the ScreenTime
-//     framework is unavailable (all simulators; real devices on iOS 26+).
-//  3. The attached system shield view can never intercept touches (hard
-//     requirement: media/touch behavior is untouched).
-//  4. The user-facing toggle ("App-only Screen Time") persists and detaches /
-//     re-attaches the controller without touching the web session.
-//
-//  Threading: XCTest test methods run on the main thread; main-runloop polling
-//  only — the same deadlock-free pattern as the other diagnostics.
+//  Screen Time classification diagnostics for WKWebView. These tests verify
+//  only public, observable platform state; they do not claim attribution or
+//  simulate guardian-managed settings that XCTest cannot control.
 //
 
 #import <XCTest/XCTest.h>
@@ -27,7 +12,7 @@
 #import <WebKit/WebKit.h>
 #import "LEANScreenTimeReporter.h"
 
-static NSString * const kSTDiag = @"[STAttribution]";
+static NSString * const kSTDiag = @"[ScreenTimeDiag]";
 
 @interface LEANScreenTimeDiagnostics : XCTestCase
 @property (nonatomic, strong) UIWindow *window;
@@ -37,11 +22,6 @@ static NSString * const kSTDiag = @"[STAttribution]";
 @implementation LEANScreenTimeDiagnostics
 
 #pragma mark - helpers
-
-- (BOOL)screenTimeFrameworkAvailable
-{
-    return NSClassFromString(@"STWebpageController") != nil;
-}
 
 - (UIWindow *)keyWindow
 {
@@ -68,173 +48,69 @@ static NSString * const kSTDiag = @"[STAttribution]";
     return nil;
 }
 
-- (void)waitUntil:(BOOL (^)(void))condition timeout:(NSTimeInterval)timeout fulfill:(XCTestExpectation *)exp
-{
-    if (condition()) { [exp fulfill]; return; }
-    if (timeout <= 0) { [exp fulfill]; return; }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [self waitUntil:condition timeout:timeout - 0.25 fulfill:exp];
-    });
-}
-
 - (void)waitForWebviewWithTimeout:(NSTimeInterval)timeout
 {
-    XCTestExpectation *exp = [self expectationWithDescription:@"webview appeared"];
-    __weak typeof(self) wself = self;
-    [self waitUntil:^BOOL{
-        __strong typeof(wself) sself = wself;
-        if (!sself) return YES;
-        sself.window = [sself keyWindow];
-        sself.webview = [sself firstWebviewInViewHierarchy:sself.window] ?: [sself firstWebviewInViewHierarchy:sself.window.rootViewController.view];
-        return sself.webview != nil;
-    } timeout:timeout fulfill:exp];
-    [self waitForExpectations:@[exp] timeout:timeout + 5];
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeout];
+    while (deadline.timeIntervalSinceNow > 0 && !self.webview) {
+        self.window = [self keyWindow];
+        self.webview = [self firstWebviewInViewHierarchy:self.window] ?: [self firstWebviewInViewHierarchy:self.window.rootViewController.view];
+        if (!self.webview) [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
+    }
 }
 
 - (void)tearDown
 {
-    // Always leave the user preference in the privacy-friendly default so the
-    // suite is order-independent, and restore the live shell's shield (tests
-    // above detached it to exercise lifecycle edges).
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"LEANScreenTimeAttributionAdoptionEnabled"];
-    LEANScreenTimeReporter *rep = [LEANScreenTimeReporter sharedReporter];
-    [rep setAttributionAdoptionEnabled:YES];
-    UIView *rootView = [self keyWindow].rootViewController.view;
-    if (rootView) [rep attachToWebView:rootView];
     [super tearDown];
 }
 
 #pragma mark - tests
 
-// Adoption contract: attach lifecycle, suppression invariant, idempotence,
-// and the no-op path where the ScreenTime framework is unavailable.
-- (void)test_60_screenTimeAdoptionLifecycle
+- (void)test_60_classificationDoesNotInferAttributionOrContentRestrictions
 {
-    LEANScreenTimeReporter *rep = [LEANScreenTimeReporter sharedReporter];
-    XCTAssertNotNil(rep);
+    WKWebViewConfiguration *configuration = [[WKWebViewConfiguration alloc] init];
+    WKWebView *webView = [[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration];
+    NSError *webKitError = [NSError errorWithDomain:WKErrorDomain code:105 userInfo:nil];
+    NSDictionary *status = [[LEANScreenTimeReporter sharedReporter] diagnosticsForWebView:webView error:webKitError];
 
-    BOOL available = [self screenTimeFrameworkAvailable];
-    NSLog(@"%@ ScreenTime framework available: %@", kSTDiag, available ? @"YES" : @"NO (simulator/pre-26)");
-
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:@"LEANScreenTimeAttributionAdoptionEnabled"];
-    // Fresh-install default must be the privacy-friendly adoption = ON.
-    XCTAssertTrue(rep.attributionAdoptionEnabled, @"default adoption must be YES");
-
-    [rep detach];
-    XCTAssertFalse(rep.isManagingWebpageController, @"fresh state starts detached");
-
-    UIView *scratch = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 500)];
-    [rep attachToWebView:scratch];
-
-    if (available) {
-        XCTAssertTrue(rep.isManagingWebpageController, @"controller must be attached when the framework is available");
-        XCTAssertTrue(rep.usageRecordingSuppressed, @"suppressUsageRecording must be YES — this is the attribution fix");
-
-        // Idempotent: re-attach must not duplicate the shield view.
-        NSUInteger before = scratch.subviews.count;
-        [rep attachToWebView:scratch];
-        XCTAssertEqual(scratch.subviews.count, before, @"re-attach must be idempotent");
-
-        UIView *shield = scratch.subviews.lastObject;
-        XCTAssertNotNil(shield);
-        XCTAssertFalse(shield.userInteractionEnabled, @"shield must never intercept touches");
-        XCTAssertFalse(shield.isAccessibilityElement, @"shield must not take accessibility focus");
-
-        // Constraints pin the shield to the container.
-        XCTAssertEqual(shield.superview, scratch);
-        BOOL pinned = NO;
-        for (NSLayoutConstraint *c in scratch.constraints) {
-            if ((c.firstItem == shield || c.secondItem == shield)) { pinned = YES; break; }
-        }
-        XCTAssertTrue(pinned, @"shield must be pinned with Auto Layout (frame would be 0x0 pre-layout)");
-
-        [rep detach];
-        XCTAssertFalse(rep.isManagingWebpageController);
-        XCTAssertEqual(scratch.subviews.count, 0, @"detach must remove the shield");
-    } else {
-        // Inert no-op on OS builds without the ScreenTime framework.
-        XCTAssertFalse(rep.isManagingWebpageController, @"no controller where the framework is absent");
-        XCTAssertFalse(rep.usageRecordingSuppressed);
-        XCTAssertEqual(scratch.subviews.count, 0, @"no shield may be added where the framework is absent");
-    }
+    XCTAssertEqualObjects(status[@"classification"], @"navigation-error-unclassified",
+                           @"numeric WebKit errors are not treated as a Screen Time verdict");
+    XCTAssertEqualObjects(status[@"usageAttribution"], @"not-observable-via-this-api");
+    XCTAssertEqualObjects(status[@"contentRestrictions"], @"not-inferred-from-app-limit-status");
+    XCTAssertEqualObjects(status[@"persistentWebsiteDataStore"], @YES);
+    XCTAssertNil(status[@"url"], @"diagnostics must not include full browsing URLs");
 }
 
-// URL reporting contract + the user toggle round-trip (persists + detaches).
-- (void)test_61_screenTimeURLSyncAndToggle
+- (void)test_61_appLimitStatusUsesOnlyThePublicWebKitSignal
 {
-    LEANScreenTimeReporter *rep = [LEANScreenTimeReporter sharedReporter];
-    [rep setAttributionAdoptionEnabled:YES];
-
-    UIView *scratch = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 500)];
-    [rep attachToWebView:scratch];
-
-    BOOL available = [self screenTimeFrameworkAvailable];
-
-    NSURL *u1 = [NSURL URLWithString:@"https://ani.pm/"];
-    NSURL *u2 = [NSURL URLWithString:@"https://ani.pm/watch/some-title"];
-    [rep updateURL:u1];
-    [rep updateURL:u2];
-
-    if (available) {
-        XCTAssertTrue(rep.isManagingWebpageController);
-        XCTAssertEqualObjects(rep.reportedURL, u2, @"reported URL must track main-frame commits");
-
-        [rep updateURL:nil];
-        XCTAssertNil(rep.reportedURL, @"failed/cancelled navigations must clear the reported URL");
+    WKWebView *webView = [self firstWebviewInViewHierarchy:[self keyWindow].rootViewController.view];
+    if (!webView) {
+        WKWebViewConfiguration *configuration = [[WKWebViewConfiguration alloc] init];
+        webView = [[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration];
+    }
+    NSDictionary *status = [[LEANScreenTimeReporter sharedReporter] diagnosticsForWebView:webView error:nil];
+    if (@available(iOS 26.0, *)) {
+        XCTAssertEqualObjects(status[@"appLimitStatusAvailable"], @YES);
+        XCTAssertEqualObjects(status[@"classification"], webView.isBlockedByScreenTime ? @"website-app-limit" : @"no-app-limit-reported");
     } else {
-        XCTAssertFalse(rep.isManagingWebpageController);
-        XCTAssertNil(rep.reportedURL);
+        XCTAssertEqualObjects(status[@"appLimitStatusAvailable"], @NO);
+        XCTAssertEqualObjects(status[@"classification"], @"app-limit-status-unavailable");
     }
-
-    // Toggle OFF: detach (no crash, no session impact) + persistence.
-    [rep setAttributionAdoptionEnabled:NO];
-    XCTAssertFalse(rep.attributionAdoptionEnabled);
-    XCTAssertFalse(rep.isManagingWebpageController);
-    XCTAssertEqual([NSUserDefaults.standardUserDefaults boolForKey:@"LEANScreenTimeAttributionAdoptionEnabled"], NO);
-
-    // Toggle ON again: next attach works.
-    [rep setAttributionAdoptionEnabled:YES];
-    [rep attachToWebView:scratch];
-    if (available) {
-        XCTAssertTrue(rep.isManagingWebpageController, @"re-enabling adoption must allow re-attach");
-        XCTAssertTrue(rep.usageRecordingSuppressed);
-    }
+    XCTAssertEqualObjects(status[@"contentRestrictions"], @"not-inferred-from-app-limit-status");
 }
 
-// Live shell wiring: the running app must have the reporter attached to its
-// root view, and the shield must not sit in front of the web content's touch
-// path. Structurally verified only where the framework exists; on simulators
-// the no-op path is asserted instead.
-- (void)test_62_screenTimeLiveShellWiring
+- (void)test_62_liveWKWebViewUsesPersistentStoreWithoutAttributionClaims
 {
     [self waitForWebviewWithTimeout:60];
-    XCTAssertNotNil(self.webview, @"live webview must exist");
+    XCTAssertNotNil(self.webview, @"live app WKWebView must exist");
+    XCTAssertTrue(self.webview.configuration.websiteDataStore.isPersistent,
+                  @"the app keeps the normal persistent data store for login/session behavior");
 
-    LEANScreenTimeReporter *rep = [LEANScreenTimeReporter sharedReporter];
-    [rep setAttributionAdoptionEnabled:YES];
-    [rep applicationDidBecomeActive]; // re-assert suppression like real activation cycles
-
-    BOOL available = [self screenTimeFrameworkAvailable];
-
-    if (available) {
-        XCTAssertTrue(rep.isManagingWebpageController, @"attached by the shell at viewDidLoad");
-        XCTAssertTrue(rep.usageRecordingSuppressed, @"suppression must be active in the live app");
-
-        // Touch passthrough: the shield never intercepts; verify the hit test
-        // at the webview center reaches the web content, not an overlay.
-        UIView *hit = [self.window hitTest:[self.webview convertPoint:CGPointMake(CGRectGetMidX(self.webview.bounds), CGRectGetMidY(self.webview.bounds)) toView:nil] withEvent:nil];
-        NSLog(@"%@ center hit-test: %@", kSTDiag, hit ? NSStringFromClass([hit class]) : @"nil");
-        XCTAssertNotNil(hit);
-        BOOL reachesWebContent = NO;
-        UIView *cur = hit;
-        while (cur) {
-            if (cur == self.webview) { reachesWebContent = YES; break; }
-            cur = cur.superview;
-        }
-        XCTAssertTrue(reachesWebContent, @"center touch must reach the webview, not an overlay");
-    } else {
-        XCTAssertFalse(rep.isManagingWebpageController, @"no-op path: nothing attached on this OS build");
-    }
+    NSDictionary *status = [[LEANScreenTimeReporter sharedReporter] diagnosticsForWebView:self.webview error:nil];
+    XCTAssertEqualObjects(status[@"usageAttribution"], @"not-observable-via-this-api");
+    XCTAssertEqualObjects(status[@"contentRestrictions"], @"not-inferred-from-app-limit-status");
+    XCTAssertNil(status[@"url"]);
+    NSLog(@"%@ public Screen Time status: %@", kSTDiag, status);
 }
+
 
 @end
