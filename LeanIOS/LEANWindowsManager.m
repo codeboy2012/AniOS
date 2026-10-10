@@ -129,14 +129,16 @@
     nav.modalPresentationStyle = UIModalPresentationFullScreen;
     self.popupNavigationController = nav;
     self.popupPresentationPending = YES;
-    [self.wvc presentViewController:nav animated:YES completion:^{
+    // Present without animation: an animated presentation leaves a window of
+    // time in which a dismiss request is silently dropped by UIKit, which
+    // strands the window on screen with no reachable way to close it. The
+    // managed window is opened to be closable, so a deterministic transition
+    // is worth more than the slide-in.
+    [self.wvc presentViewController:nav animated:NO completion:^{
         self.popupPresentationPending = NO;
         if (self.popupWebView != popup) {
-            // closePopup ran while this transition was still in flight. UIKit
-            // ignores a dismiss issued mid-transition, so perform it now that
-            // the presentation has completed — otherwise the window is left on
-            // screen with no way to close it.
-            [nav dismissViewControllerAnimated:YES completion:nil];
+            // closePopup ran while this presentation was in flight.
+            [nav dismissViewControllerAnimated:NO completion:nil];
             return;
         }
         popup.frame = vc.view.bounds;
@@ -177,7 +179,6 @@
     }
 
     UINavigationController *nav = self.popupNavigationController;
-    BOOL presentationInFlight = self.popupPresentationPending;
     self.popupWebView = nil;
     self.popupNavigationController = nil;
     self.approvedPopupOrigins = nil;
@@ -186,11 +187,10 @@
     self.loadInitialRequestAfterPresentation = NO;
     self.pendingNavigationDecisionHandler = nil;
 
-    // Dismiss even when no web view was attached: a window whose presentation
-    // is still in flight, or one already torn down, must not be left on screen
-    // with no reachable way to close it. When the transition is in flight the
-    // presentation completion performs the dismissal instead.
-    if (nav && !presentationInFlight) [nav dismissViewControllerAnimated:YES completion:nil];
+    // Dismiss unconditionally and without animation, even when no web view was
+    // attached: a stranding modal window is unrecoverable for the user, so the
+    // dismissal must not depend on transition state.
+    if (nav) [nav dismissViewControllerAnimated:NO completion:nil];
 }
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
