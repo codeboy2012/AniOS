@@ -237,15 +237,18 @@ static NSString * const kLifeDiag = @"[LifeDiag]";
     // reloads itself; an in-flight main-frame load legitimately has the
     // poller running), so wait boundedly for quiescence: shell settled AND
     // no load in flight AND poller stopped. If the poller never stops while
-    // quiescent, this fails — that is the actual regression guard.
+    // quiescent, this fails — that is the actual regression guard. The bound
+    // is generous because the live site can legitimately keep a load in
+    // flight for a long time on a slow/starved CI runner; the guard is that
+    // quiescence is eventually reached, not how fast.
     XCTestExpectation *quiescent = [self expectationWithDescription:@"poller terminated at quiescence"];
     [self waitUntil:^BOOL{
         NSTimer *t = [self readyStatusTimer];
         BOOL settled = self.webview.alpha >= 0.99;
         BOOL idle = !self.webview.isLoading;
         return settled && idle && t != nil && !t.isValid;
-    } timeout:30 fulfill:quiescent];
-    [self waitForExpectations:@[quiescent] timeout:35];
+    } timeout:90 fulfill:quiescent];
+    [self waitForExpectations:@[quiescent] timeout:100];
     NSTimer *finalTimer = [self readyStatusTimer];
     if (finalTimer && finalTimer.isValid) {
         XCTFail(@"readyState poller still running while shell is settled and not loading — idle JS chatter");

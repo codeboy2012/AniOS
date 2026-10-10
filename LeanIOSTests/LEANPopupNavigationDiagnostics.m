@@ -107,7 +107,7 @@ static NSString * const kPopupDiag = @"[PopupDiag]";
         value = result;
         [done fulfill];
     }];
-    [self waitForExpectations:@[done] timeout:15];
+    [self waitForExpectations:@[done] timeout:30];
     return value;
 }
 
@@ -119,21 +119,33 @@ static NSString * const kPopupDiag = @"[PopupDiag]";
         value = result;
         [done fulfill];
     }];
-    [self waitForExpectations:@[done] timeout:15];
+    [self waitForExpectations:@[done] timeout:30];
     return value;
 }
 
 - (void)loadFixture:(NSString *)body {
-    NSString *token = NSUUID.UUID.UUIDString;
-    [self.webView loadHTMLString:[NSString stringWithFormat:@"<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><body>%@<script>window.fixtureReady='%@';</script></body>", body, token] baseURL:[NSURL URLWithString:@"https://ani.pm/"]];
-    NSString *readyJS = [NSString stringWithFormat:@"window.fixtureReady==='%@'", token];
-    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:15];
-    while (deadline.timeIntervalSinceNow > 0) {
-        if ([[self js:readyJS] boolValue]) break;
-        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
+    // The fixture is loaded into the shell's own live web view. On a cold or
+    // starved CI simulator the WebContent process can take tens of seconds to
+    // launch (a 35s launch has been observed), and a site-initiated reload can
+    // briefly clobber the fixture. Bounded retries make the fixture
+    // establishment robust without weakening the assertion: if the fixture
+    // never becomes ready, the test still fails.
+    NSDate *overall = [NSDate dateWithTimeIntervalSinceNow:120];
+    NSString *readyJS = nil;
+    while (overall.timeIntervalSinceNow > 0) {
+        NSString *token = NSUUID.UUID.UUIDString;
+        [self.webView stopLoading];
+        [self.webView loadHTMLString:[NSString stringWithFormat:@"<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><body>%@<script>window.fixtureReady='%@';</script></body>", body, token] baseURL:[NSURL URLWithString:@"https://ani.pm/"]];
+        readyJS = [NSString stringWithFormat:@"window.fixtureReady==='%@'", token];
+        NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:20];
+        while (deadline.timeIntervalSinceNow > 0) {
+            if ([[self js:readyJS] boolValue]) break;
+            [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
+        }
+        [self.shell showWebview];
+        if ([[self js:readyJS] boolValue]) return;
     }
-    XCTAssertEqualObjects([self js:readyJS], @YES);
-    [self.shell showWebview];
+    XCTAssertEqualObjects([self js:readyJS], @YES, @"fixture could not be established");
 }
 
 - (WKWebView *)waitForPopupWithTimeout:(NSTimeInterval)timeout {
@@ -315,14 +327,14 @@ static NSString * const kPopupDiag = @"[PopupDiag]";
 - (void)test_77_chainedWindowRequestsDoNotMultiplyOrTearDownWindows {
     [self loadFixture:@"<a id='first' href='https://ani.pm/watch/first' target='_blank'>first</a>"];
     [self js:@"document.querySelector('#first').click(); true"];
-    WKWebView *popup = [self waitForPopupWithTimeout:15];
+    WKWebView *popup = [self waitForPopupWithTimeout:30];
     XCTAssertNotNil(popup);
 
     // A window request raised from inside the managed window.
     NSString *token = NSUUID.UUID.UUIDString;
     [popup loadHTMLString:[NSString stringWithFormat:@"<!doctype html><body><a id='chained' href='https://ani.pm/watch/chained' target='_blank'>chained</a><script>window.fixtureReady='%@';</script></body>", token]
                  baseURL:[NSURL URLWithString:@"https://ani.pm/"]];
-    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:15];
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:45];
     while (deadline.timeIntervalSinceNow > 0) {
         if ([[self js:[NSString stringWithFormat:@"window.fixtureReady==='%@'", token] inWebView:popup] boolValue]) break;
         [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.25]];
