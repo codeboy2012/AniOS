@@ -17,6 +17,8 @@
 #import <XCTest/XCTest.h>
 #import <Foundation/Foundation.h>
 
+static NSString * const kRemovalDiag = @"[RemovalDiag]";
+
 @interface LEANCustomInterferenceRemovalDiagnostics : XCTestCase
 - (void)collectBlockingRules:(id)node into:(NSMutableArray *)out;
 @end
@@ -84,6 +86,7 @@
         @"LEANPopupGuard (native popup suppression policy) must not ship");
     XCTAssertNil(NSClassFromString(@"LEANContentBlocker"),
         @"LEANContentBlocker (native ad/tracker/popup rule lists) must not ship");
+    NSLog(@"%@ popup policy + content blocker classes absent from the app", kRemovalDiag);
 }
 
 - (void)test_41_noContentRuleResourcesAreBundled
@@ -93,6 +96,7 @@
         XCTAssertNil([[NSBundle mainBundle] URLForResource:name withExtension:@"json"],
             @"blocker-%@.json must not be bundled: domain block lists are not the shell's job", category);
     }
+    NSLog(@"%@ no blocker-{ads,trackers,popups}.json rule resources in the app bundle", kRemovalDiag);
 }
 
 #pragma mark - shipped configuration contains no restrictive URL policy
@@ -123,6 +127,8 @@
     XCTAssertEqual([(NSArray *)navigation[@"redirects"] count], 0);
     XCTAssertEqual([(NSArray *)config[@"general"][@"nativeBridgeUrls"] count], 0,
         @"the native bridge must not be scoped to a hand-maintained URL allowlist");
+    NSLog(@"%@ shipped config: initialUrl=%@ enableWindowOpen=%@ regexInternalExternal=%@",
+          kRemovalDiag, config[@"general"][@"initialUrl"], config[@"general"][@"enableWindowOpen"], rules);
 }
 
 - (void)collectBlockingRules:(id)node into:(NSMutableArray *)out
@@ -161,6 +167,7 @@
         @"content must not be placed under the status bar / camera cutout by default");
     XCTAssertEqualObjects(styling[@"iosTransparentNavBar"], @NO,
         @"the shell must not request a transparent navigation bar by default");
+    NSLog(@"%@ no remote custom JS; opens real windows; content clear of the system top area", kRemovalDiag);
 }
 
 #pragma mark - injected JavaScript contains no page-modifying behavior
@@ -176,6 +183,7 @@
             @"%@.js must contain no executable statements; it is documentation only. Found: %@",
             name, trimmed);
     }
+    NSLog(@"%@ injected custom JS (customJS/iosCustomJS) contains no code", kRemovalDiag);
 }
 
 - (void)test_45_injectedScriptsNeverTakeOverPageNavigation
@@ -207,6 +215,7 @@
                 @"cancel page clicks, or delete page elements", pattern);
         }
     }
+    NSLog(@"%@ no injected script takes over window.open, clicks or element removal", kRemovalDiag);
 }
 
 - (void)test_46_injectedStylesheetsAddNoHidingRules
@@ -219,6 +228,7 @@
         XCTAssertEqual([source rangeOfString:@"display"].location, NSNotFound);
         XCTAssertEqual([source rangeOfString:@"visibility"].location, NSNotFound);
     }
+    NSLog(@"%@ injected stylesheets (customCSS/iosCustomCSS) define no rules", kRemovalDiag);
 }
 
 @end

@@ -44,6 +44,8 @@
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error;
 @end
 
+static NSString * const kPopupDiag = @"[PopupDiag]";
+
 @interface LEANPopupNavigationDiagnostics : XCTestCase
 @property LEANWebViewController *shell;
 @property WKWebView *webView;
@@ -177,6 +179,8 @@
     XCTAssertTrue([self.shell.presentedViewController isKindOfClass:[UINavigationController class]]);
     XCTAssertFalse([self.shell.presentedViewController isKindOfClass:[UIAlertController class]],
                    @"opening a window must not be gated behind a modal consent alert");
+    NSLog(@"%@ target=_blank -> secondary WKWebView (%@), shared persistent store, no bridge scripts",
+          kPopupDiag, NSStringFromClass([popup class]));
 }
 
 - (void)test_71_scriptWindowOpenIsNotSuppressed {
@@ -192,6 +196,8 @@
                              @"window.open() must not be nulled out (javaScriptCanOpenWindowsAutomatically)");
     XCTAssertTrue([popup.configuration.preferences javaScriptCanOpenWindowsAutomatically]);
     XCTAssertTrue(self.webView.userInteractionEnabled);
+    NSLog(@"%@ script window.open -> %@ (window.openResult=%@, no gesture gate)",
+          kPopupDiag, popup ? @"real window" : @"none", [self js:@"window.openResult"]);
 }
 
 - (void)test_72_popupNamedPageElementsAndTapsSurvive {
@@ -235,6 +241,7 @@
                     @"plain HTTP/HTTPS destinations are ordinary web navigation");
     [manager closePopup];
     [self waitForNoModalWithTimeout:10];
+    NSLog(@"%@ only non-web schemes are refused; about:blank and http/https are hosted", kPopupDiag);
 }
 
 - (void)test_74_noConsentPromptOrRateLimitMachineryRemains {
@@ -275,6 +282,7 @@
     XCTAssertNil(self.shell.presentedViewController, @"the window must never be stranded on screen");
     XCTAssertTrue(self.webView.userInteractionEnabled);
     XCTAssertEqualObjects([self js:@"1+1"], @2, @"main page still executes JavaScript after a window closes");
+    NSLog(@"%@ double close tore the window down and left no modal on screen", kPopupDiag);
 }
 
 - (void)test_76_windowSurvivesFailureAndStaysClosable {
@@ -301,6 +309,7 @@
     [self waitForNoModalWithTimeout:10];
     XCTAssertNil(self.popup);
     XCTAssertNil(self.shell.presentedViewController);
+    NSLog(@"%@ window survived load failure/cancellation and stayed closable", kPopupDiag);
 }
 
 - (void)test_77_chainedWindowRequestsDoNotMultiplyOrTearDownWindows {
@@ -328,6 +337,8 @@
     }
     XCTAssertEqual(self.popup, popup, @"the existing window must survive a chained window request");
     XCTAssertTrue(self.webView.userInteractionEnabled, @"the main page stays usable");
+    NSLog(@"%@ chained window request followed in place, windows=%ld",
+          kPopupDiag, (long)LEANWebViewController.currentWindows);
 }
 
 - (void)test_78_explicitConfiguredBlockRuleStillApplies {
