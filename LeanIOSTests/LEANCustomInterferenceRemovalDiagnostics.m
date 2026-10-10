@@ -191,10 +191,13 @@
         @"querySelectorAll",
     ];
 
+    // Comments are stripped first: the bundled custom JS documents *why* it no
+    // longer replaces window.open, and a documentation line is not code. The
+    // assertion is about executable statements only.
     NSArray<NSString *> *scripts = @[
-        [self bundledStringResource:@"customJS" extension:@"js"] ?: @"",
-        [self bundledStringResource:@"iosCustomJS" extension:@"js"] ?: @"",
-        [self bundledStringResource:@"GoNativeJSBridgeLibrary" extension:@"js"] ?: @"",
+        [self javascriptCodeOnly:[self bundledStringResource:@"customJS" extension:@"js"] ?: @""],
+        [self javascriptCodeOnly:[self bundledStringResource:@"iosCustomJS" extension:@"js"] ?: @""],
+        [self javascriptCodeOnly:[self bundledStringResource:@"GoNativeJSBridgeLibrary" extension:@"js"] ?: @""],
     ];
 
     for (NSString *source in scripts) {
