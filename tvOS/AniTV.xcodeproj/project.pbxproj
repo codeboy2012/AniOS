@@ -1,0 +1,157 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B10000000000000000000001 /* AniTVApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* AniTVApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B10000000000000000000002 /* AniTVApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AniTVApp.swift; sourceTree = "<group>"; };
+		B10000000000000000000003 /* AniTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AniTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B10000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B10000000000000000000005 = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000006 /* AniTVApp */,
+				B10000000000000000000007 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B10000000000000000000006 /* AniTVApp */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000002 /* AniTVApp.swift */,
+			);
+			path = AniTVApp;
+			sourceTree = "<group>";
+		};
+		B10000000000000000000007 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000003 /* AniTV.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B10000000000000000000008 /* AniTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B10000000000000000000009 /* Build configuration list for PBXNativeTarget "AniTV" */;
+			buildPhases = (
+				B1000000000000000000000A /* Sources */,
+				B10000000000000000000004 /* Frameworks */,
+				B1000000000000000000000B /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = AniTV;
+			productName = AniTV;
+			productReference = B10000000000000000000003 /* AniTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B1000000000000000000000C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2630;
+				TargetAttributes = { B10000000000000000000008 = { CreatedOnToolsVersion = 26.3; }; };
+			};
+			buildConfigurationList = B1000000000000000000000D /* Build configuration list for PBXProject "AniTV" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = B10000000000000000000005;
+			productRefGroup = B10000000000000000000007 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (B10000000000000000000008 /* AniTV */,);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B1000000000000000000000B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B1000000000000000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (B10000000000000000000001 /* AniTVApp.swift in Sources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		B1000000000000000000000E /* Debug project */ = {isa = XCBuildConfiguration; buildSettings = { SDKROOT = appletvos; }; name = Debug; };
+		B1000000000000000000000F /* Release project */ = {isa = XCBuildConfiguration; buildSettings = { SDKROOT = appletvos; }; name = Release; };
+		B10000000000000000000010 /* Debug target */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ani TV";
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.anitv;
+				PRODUCT_NAME = AniTV;
+				MARKETING_VERSION = 1.1;
+				CURRENT_PROJECT_VERSION = 3;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		B10000000000000000000011 /* Release target */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ani TV";
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.anitv;
+				PRODUCT_NAME = AniTV;
+				MARKETING_VERSION = 1.1;
+				CURRENT_PROJECT_VERSION = 3;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B10000000000000000000009 /* Target configurations */ = {isa = XCConfigurationList; buildConfigurations = (B10000000000000000000010 /* Debug target */, B10000000000000000000011 /* Release target */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		B1000000000000000000000D /* Project configurations */ = {isa = XCConfigurationList; buildConfigurations = (B1000000000000000000000E /* Debug project */, B1000000000000000000000F /* Release project */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = B1000000000000000000000C /* Project object */;
+}

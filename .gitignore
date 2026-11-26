@@ -1,20 +1,34 @@
+# Apple builds and per-user Xcode state
 build/
-*~
-xcuserdata
-*.xccheckout
+/build-ios/
+/build-ios-release/
+/build-tv/
+DerivedData/
+.build/
+*.xcarchive
+*.dSYM
+*.xcuserstate
+xcuserdata/
 .DS_Store
-Pods/
-.idea
-
-# Tuist
-Derived/
-*.xcodeproj
-*.xcworkspace
-!*.xcworkspace/contents.xcworkspacedata
-.tuist-cache/
-graph.json
-Extensions/
-
-# macOS resource-fork junk and local Tuist state (not part of the project)
 ._*
-.tuist-state/
+
+# Android / Gradle local files and builds
+.gradle/
+local.properties
+.idea/
+captures/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Generated iOS packages
+*.ipa
+
+# Freebuff Desktop project state
+.freebuff/
+
+# Editor and OS temporary files
+*.swp
+*~
+*.log
