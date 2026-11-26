@@ -25,6 +25,9 @@ captures/
 # Generated iOS packages
 *.ipa
 
+# Local release artifacts staged for upload
+/dist/
+
 # Freebuff Desktop project state
 .freebuff/
 

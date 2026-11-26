@@ -4,4 +4,6 @@ Open this folder in Android Studio and let it install the Android SDK components
 
 The project uses JDK 17 or newer, Android Gradle Plugin 9.5.3, and Gradle 9.6.0. The app currently targets Android API 35 and supports API 26 and newer.
 
+The current release is 1.2 (`versionCode` 2). `./gradlew :app:assembleRelease` writes an unsigned `app/build/outputs/apk/release/app-release-unsigned.apk`; signing is not configured in the project.
+
 Before sharing a release, replace `pm.ani.android` with an application ID you own and sign the APK or App Bundle with your own key.

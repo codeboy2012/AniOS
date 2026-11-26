@@ -6,4 +6,14 @@ An **AirPlay Help** dropdown explains why a phone is needed and gives simple con
 
 This is a companion screen rather than a direct website player. Apple does not support web views in tvOS, so an iOS-style WKWebView wrapper cannot run on Apple TV. A direct native streaming app would need a supported Ani catalog and playback API; this repository does not have one.
 
+The current release is 1.2 (build 4). An unsigned release archive can be produced without a signing team:
+
+```sh
+xcodebuild -project tvOS/AniTV.xcodeproj -scheme AniTV -configuration Release \
+  -sdk appletvos -destination 'generic/platform=tvOS' -archivePath dist/AniTV.xcarchive \
+  archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+```
+
+tvOS has no IPA sideload format, so the archive is the distribution artifact. The bundle identifier is still the template value `com.example.anitv`.
+
 Open `AniTV.xcodeproj` in Xcode. Set a unique bundle identifier and signing team before installing on Apple TV. The tvOS SDK/runtime must be installed in Xcode to build and run it.

@@ -88,7 +88,7 @@ xcodebuild -project tvOS/AniTV.xcodeproj -scheme AniTV -configuration Debug \
   -derivedDataPath build-tv CODE_SIGNING_ALLOWED=NO build
 ```
 
-Build the Android app from `Android/AniAndroid/` with JDK 17 or newer and an installed Android SDK:
+Build the Android app from `Android/AniAndroid/` with JDK 17 or newer and an Android SDK that includes `platforms;android-36` (the project sets `compileSdk = 36` and `targetSdk = 35`):
 
 ```sh
 ./gradlew assembleDebug
@@ -98,11 +98,23 @@ Build the Android app from `Android/AniAndroid/` with JDK 17 or newer and an ins
 
 ## Status
 
-| Platform | Project | Verified build |
-| --- | --- | --- |
-| iOS | `AniApp.xcodeproj` | Debug for the iOS Simulator and unsigned Release for device, both built successfully with Xcode on 2026-11-26. Tested against the iOS 26.3 and iOS 17.5 simulators. |
-| tvOS | `tvOS/AniTV.xcodeproj` | Debug for the tvOS Simulator, built successfully with Xcode on 2026-11-26. |
-| Android | `Android/AniAndroid/` | Not verified. The project, Gradle wrapper, manifest, source, and resources are complete, but no JDK or Android SDK was available on the machine used for this check, so `./gradlew assembleDebug` has not been run. |
+| Platform | Project | Version | Verified build |
+| --- | --- | --- | --- |
+| iOS | `AniApp.xcodeproj` | 1.2 (7) | Unsigned Release build for device (`arm64`, platform IOS) and Debug for the iOS Simulator, both built with Xcode on 2026-11-26. Exercised on the iOS 26.3 and iOS 17.5 simulators. |
+| tvOS | `tvOS/AniTV.xcodeproj` | 1.2 (4) | Unsigned Release archive for Apple TV (`arm64`, platform TVOS) and Debug for the tvOS Simulator, both built with Xcode on 2026-11-26. |
+| Android | `Android/AniAndroid/` | 1.2 (versionCode 2) | `./gradlew clean :app:assembleRelease` produced an unsigned release APK on 2026-11-26 with JDK 25, Gradle 9.6.0, AGP 9.5.3, compileSdk 36, targetSdk 35 and minSdk 26. Not installed on a device or emulator. |
+
+## Releases
+
+The current stable release is **1.2**. Its GitHub release carries unsigned artifacts for all three platforms:
+
+| Platform | Artifact | Version | Build |
+| --- | --- | --- | --- |
+| Android | `Ani-1.2-android-release-unsigned.apk` | 1.2 | versionCode 2 |
+| iOS | `Ani-1.2-ios-unsigned.ipa` | 1.2 | 7 |
+| tvOS | `AniTV-1.2-tvos-unsigned.xcarchive.zip` | 1.2 | 4 |
+
+None of the artifacts is signed. Sign the APK with your own key before installing it, and sign the iOS IPA and tvOS archive with your own Apple identity; tvOS has no IPA format, so the companion ships as a zipped `.xcarchive`. Build commands, checksums and verification results are in [`docs/RELEASE-1.2.md`](docs/RELEASE-1.2.md).
 
 ## Third-party notices
 
