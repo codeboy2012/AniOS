@@ -1,0 +1,544 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHero from "../components/PageHero.astro";
+import CopyRow from "../components/CopyRow.astro";
+import { SITE, url } from "../data/site";
+import { beta, betaReleases, releasesFor, stable, stableReleases } from "../data/releases";
+
+if (!stable || !beta) throw new Error("Both release channels must exist before building the releases page");
+
+const sourceURL = url("/apps.json");
+const sideStoreURL = url("/apps-sidestore.json");
+const altstore = `altstore://source?url=${encodeURIComponent(sourceURL)}`;
+const sidestore = `sidestore://source?url=${encodeURIComponent(sideStoreURL)}`;
+const blocks = [
+  { release: stable, history: stableReleases, recommended: true },
+  { release: beta, history: betaReleases, recommended: false },
+];
+const downloadCount = stableReleases.length + betaReleases.length + (stable.dmg ? 1 : 0);
+const anchor = (channel: "stable" | "beta", version: string) => `v${version}-${channel}`;
+---
+
+<Base
+  title="Releases"
+  description="AniOS release history by channel: stable and pre-release versions with build numbers, dates, changelogs, bundle identifiers, checksums, download URLs and install options."
+>
+  <PageHero
+    eyebrow="Releases"
+    title="Two channels, two histories."
+    lede="Stable and Pre-Release are maintained separately. Stable only lists verified stable releases; Pre-Release lists beta and development builds. Neither page section can promote the other channel’s build."
+    meta={`Stable ${stable.version} (${stable.build}) · Pre-Release ${beta.version} (${beta.build}) · ${downloadCount} downloadable assets`}
+  />
+
+  <section class="section" id="stable">
+    <div class="wrap">
+      <div class="release-stack">
+        {blocks.map(({ release, history, recommended }, index) => (
+          <div class="release-block">
+            <div class="channel-heading">
+              <div>
+                <p class="eyebrow">Channel 0{index + 1}</p>
+                <h2>{release.channel === "stable" ? "AniOS Stable" : "AniOS Pre-Release"}</h2>
+              </div>
+              {recommended ? (
+                <span class="tag tag--live"><span class="dot"></span>Recommended</span>
+              ) : (
+                <span class="tag release__beta-tag">Beta · may be unstable</span>
+              )}
+            </div>
+          <article
+            class:list={["release", { "release--beta": release.channel === "beta" }]}
+            id={anchor(release.channel, release.version)}
+          >
+            <header class="release__head">
+              <div>
+                <div class="release__badges">
+                  {recommended ? (
+                    <span class="tag tag--live"><span class="dot"></span>Latest stable</span>
+                  ) : (
+                    <span class="tag release__beta-tag">Beta · may be unstable</span>
+                  )}
+                  <span class="tag">{release.channelLabel}</span>
+                  <span class="tag">iOS + iPadOS</span>
+                  {release.channel === "stable" && <span class="tag">macOS</span>}
+                </div>
+                <h2>{release.name}</h2>
+                <p class="release__date mono">
+                  Released {release.date} · build {release.build} · channel {release.channel}
+                </p>
+              </div>
+              <div class="release__ver">
+                <span class="mono">CFBundleShortVersionString</span>
+                <strong>{release.version}</strong>
+                <span class="mono">CURRENT_PROJECT_VERSION</span>
+                <strong>{release.build}</strong>
+              </div>
+            </header>
+
+            {release.channel === "beta" && (
+              <div class="release__warning" role="note">
+                <strong>Pre-release channel.</strong> This is not the stable release. It may contain
+                bugs or incomplete work, and it installs alongside AniOS Stable rather than updating
+                it.
+              </div>
+            )}
+
+            <p class="lede release__summary">{release.summary}</p>
+
+            <div class="release__cols">
+              <div class="release__notes">
+                <h3>{release.channel === "beta" ? "Development changelog" : "What changed"}</h3>
+                <ul>
+                  {release.notes.map((note) => <li>{note}</li>)}
+                </ul>
+              </div>
+
+              <aside class="release__meta">
+                <dl>
+                  <div><dt>Channel</dt><dd>{release.channelLabel}</dd></div>
+                  <div><dt>Build status</dt><dd class="status">{release.status}</dd></div>
+                  <div><dt>Bundle identifier</dt><dd class="mono">{release.bundleId}</dd></div>
+                  <div><dt>Minimum OS</dt><dd>iOS {release.minOS}+</dd></div>
+                  <div><dt>Signing</dt><dd>Unsigned — sideloader signs</dd></div>
+                  <div><dt>Source</dt><dd>AltStore + SideStore manifests</dd></div>
+                </dl>
+              </aside>
+            </div>
+
+            <div class="assets">
+              <h3>Assets</h3>
+              <div class="asset">
+                <div class="asset__main">
+                  <p class="asset__name mono">{release.ipa.name}</p>
+                  <p class="small">
+                    iPhone + iPad · arm64 · {(release.ipa.size / 1_048_576).toFixed(2)} MiB
+                  </p>
+                </div>
+                <div class="asset__hash">
+                  <span class="mono">SHA-256</span>
+                  <code>{release.ipa.sha256}</code>
+                  <span class="mono">URL</span>
+                  <code>{release.ipa.downloadURL}</code>
+                </div>
+                <a class="btn btn--primary btn--sm" href={release.ipa.downloadURL} download={release.ipa.name}>
+                  Download
+                </a>
+              </div>
+
+              {release.dmg && (
+                <div class="asset">
+                  <div class="asset__main">
+                    <p class="asset__name mono">{release.dmg.name}</p>
+                    <p class="small">
+                      macOS 14+ · Universal 2
+                      {release.dmg.size ? ` · ${(release.dmg.size / 1_048_576).toFixed(1)} MiB` : ""}
+                      {" · ad-hoc signed, not notarised"}
+                    </p>
+                  </div>
+                  <div class="asset__hash">
+                    <span class="mono">SHA-256</span>
+                    <code>{release.dmg.sha256}</code>
+                    <span class="mono">URL</span>
+                    <code>{release.dmg.downloadURL}</code>
+                  </div>
+                  <a class="btn btn--primary btn--sm" href={release.dmg.downloadURL} download>Download</a>
+                </div>
+              )}
+            </div>
+
+            <div class="release__install">
+              <h3>Install this channel</h3>
+              <div class="btn-row">
+                <a class="btn btn--primary" href={altstore}>Add to AltStore</a>
+                <a class="btn btn--ghost" href={sidestore}>Add to SideStore</a>
+                <a class="btn btn--ghost" href="/docs/installation/#livecontainer">LiveContainer steps</a>
+                <a class="btn btn--ghost" href={release.ipa.downloadURL} download={release.ipa.name}>
+                  Direct IPA
+                </a>
+              </div>
+              <div class="release__sources">
+                <div>
+                  <p class="small">AltStore / LiveContainer source</p>
+                  <CopyRow value={sourceURL} label="Copy" />
+                </div>
+                <div>
+                  <p class="small">SideStore source</p>
+                  <CopyRow value={sideStoreURL} label="Copy" />
+                </div>
+              </div>
+              <p class="small">
+                The source contains both applications. Choose <strong>{release.name}</strong> by
+                name; the other channel’s entry is never changed by this release.{" "}
+                {history.length} {history.length === 1 ? "build is" : "builds are"} published in this
+                channel.
+              </p>
+            </div>
+          </article>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="wrap">
+      <div class="history-head">
+        <div>
+          <p class="eyebrow">History</p>
+          <h2>Separate by channel.</h2>
+        </div>
+        <a class="text-link" href="/changelog/">Read the changelog →</a>
+      </div>
+
+      {["stable", "beta"].map((channel) => {
+        const list = releasesFor(channel as "stable" | "beta");
+        return (
+          <div class="history-block">
+            <h3>{channel === "stable" ? "AniOS Stable" : "AniOS Pre-Release"}</h3>
+            <div class="history">
+              {list.map((release) => (
+                <div class="history__row">
+                  <span class="history__version">v{release.version}</span>
+                  <span class="history__date mono">{release.date}</span>
+                  <span class="history__name">{release.name}</span>
+                  <span class:list={["tag", { "release__beta-tag": channel === "beta" }]}>
+                    {release.channelLabel}
+                  </span>
+                  <span class="history__size small">
+                    {release.ipa.size.toLocaleString("en-US")} bytes
+                  </span>
+                  <a class="small" href={`#${anchor(release.channel, release.version)}`}>Details</a>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+
+      <div class="release-note">
+        <h3>Machine-readable</h3>
+        <p class="small">
+          The site, the source manifests and both channel histories come from one generated release
+          file. GitHub Releases is the upstream record for tags and notes; a failed or incomplete
+          build never reaches either entry.
+        </p>
+        <div class="btn-row">
+          <a class="btn btn--ghost btn--sm" href="/apps.json">AltStore manifest</a>
+          <a class="btn btn--ghost btn--sm" href="/apps-sidestore.json">SideStore manifest</a>
+          <a class="btn btn--ghost btn--sm" href={`${SITE.repo}/releases`} rel="noopener">GitHub Releases</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .channel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .release-block {
+    display: grid;
+  }
+
+  .channel-heading h2 {
+    margin-top: 4px;
+  }
+
+  .release-stack {
+    display: grid;
+    gap: 20px;
+  }
+
+  .release {
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--surface-solid);
+    padding: clamp(24px, 4vw, 44px);
+    box-shadow: var(--shadow-soft);
+    border-top: 3px solid var(--yuzu);
+    scroll-margin-top: calc(var(--nav-height) + 24px);
+  }
+
+  .release--beta {
+    border-top-color: #ffb15b;
+  }
+
+  .release__head {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    align-items: start;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .release__badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .release__beta-tag {
+    border-color: color-mix(in srgb, #ffb15b 55%, var(--hairline));
+    color: color-mix(in srgb, #a25a00 70%, var(--ink));
+    background: color-mix(in srgb, #ffb15b 14%, transparent);
+  }
+
+  .release h2 {
+    margin-bottom: 8px;
+  }
+
+  .release__date {
+    margin: 0;
+    color: var(--ink-faint);
+  }
+
+  .release__ver {
+    display: grid;
+    gap: 2px;
+    text-align: right;
+    padding: 14px 18px;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    background: var(--code-bg);
+  }
+
+  .release__ver .mono {
+    font-size: 8.5px;
+    color: var(--ink-faint);
+    margin-top: 4px;
+  }
+
+  .release__ver strong {
+    font-size: 1.1rem;
+  }
+
+  .release__warning {
+    margin-top: 18px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, #ffb15b 45%, var(--hairline));
+    background: color-mix(in srgb, #ffb15b 10%, transparent);
+    color: var(--ink-soft);
+    font-size: 0.86rem;
+    line-height: 1.6;
+  }
+
+  .release__warning strong {
+    color: var(--ink);
+  }
+
+  .release__summary {
+    margin: 22px 0;
+    max-width: 60ch;
+  }
+
+  .release__cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr);
+    gap: clamp(24px, 4vw, 48px);
+    padding: 22px 0;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .release h3 {
+    font-size: 1.05rem;
+    margin-bottom: 12px;
+  }
+
+  .release__notes ul {
+    margin: 0;
+    padding-left: 1.1em;
+    color: var(--ink-soft);
+    font-size: 0.92rem;
+    line-height: 1.7;
+  }
+
+  .release__notes li {
+    margin-bottom: 8px;
+  }
+
+  .release__notes li::marker {
+    color: var(--yuzu);
+  }
+
+  .release--beta .release__notes li::marker {
+    color: #ffb15b;
+  }
+
+  .release__meta dl {
+    margin: 0;
+    display: grid;
+    gap: 12px;
+  }
+
+  .release__meta div {
+    display: grid;
+    gap: 2px;
+  }
+
+  .release__meta dt {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .release__meta dd {
+    margin: 0;
+    font-size: 0.84rem;
+    overflow-wrap: anywhere;
+  }
+
+  .status {
+    text-transform: capitalize;
+  }
+
+  .assets {
+    padding: 22px 0;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .asset {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) auto;
+    gap: 20px;
+    align-items: center;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .asset:last-child {
+    border-bottom: 0;
+  }
+
+  .asset__name {
+    margin: 0 0 3px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .asset .small {
+    margin: 0;
+  }
+
+  .asset__hash {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .asset__hash span {
+    font-size: 9px;
+    color: var(--ink-faint);
+    margin-top: 3px;
+  }
+
+  .asset__hash code {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    overflow-wrap: anywhere;
+    color: var(--ink-soft);
+  }
+
+  .release__install {
+    padding-top: 22px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .release__sources {
+    display: grid;
+    gap: 12px;
+    margin: 20px 0 14px;
+  }
+
+  .release__sources p {
+    margin-bottom: 5px;
+  }
+
+  .history-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .history-block {
+    margin-bottom: 24px;
+  }
+
+  .history-block h3 {
+    font-size: 1rem;
+    margin-bottom: 8px;
+  }
+
+  .history {
+    border-top: 1px solid var(--hairline);
+  }
+
+  .history__row {
+    display: grid;
+    grid-template-columns: 80px 120px minmax(0, 1fr) 110px 130px 70px;
+    gap: 14px;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--hairline);
+    font-size: 0.86rem;
+  }
+
+  .history__version {
+    font-weight: 700;
+  }
+
+  .history__date {
+    color: var(--ink-faint);
+    font-size: 0.74rem;
+  }
+
+  .history__size {
+    text-align: right;
+  }
+
+  .release-note {
+    margin-top: 32px;
+    padding: 22px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--surface-solid) 60%, transparent);
+  }
+
+  .release-note h3 {
+    font-size: 1rem;
+    margin-bottom: 6px;
+  }
+
+  @media (max-width: 860px) {
+    .release__cols,
+    .asset {
+      grid-template-columns: 1fr;
+    }
+    .asset .btn {
+      justify-self: start;
+    }
+    .release__ver {
+      text-align: left;
+    }
+    .history__row {
+      grid-template-columns: 60px 100px minmax(0, 1fr);
+    }
+    .history__row .tag,
+    .history__size {
+      display: none;
+    }
+  }
+</style>

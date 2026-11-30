@@ -1,37 +1,70 @@
-# Apple builds and per-user Xcode state
-build/
-/build-ios/
-/build-ios-release/
-/build-tv/
+# macOS and editor metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+*.swp
+*~
+*.log
+.idea/
+.vscode/
+.freebuff/
+
+# Xcode per-user state, archives and test output
 DerivedData/
-.build/
+build/
+build-*/
+/AniOS/build/
+/AniOS/build-mac/
+/AniOS/build-device/
+/AniOS/build-device-beta/
+/AniOS/build-sim-stable/
+/AniOS/build-sim-beta/
+/legacy/ios-v1.2/build/
+/legacy/ios-v1.2/build-*/
 *.xcarchive
+*.xcresult
 *.dSYM
 *.xcuserstate
+*.xccheckout
 xcuserdata/
-.DS_Store
-._*
+project.xcworkspace/xcuserdata/
 
-# Android / Gradle local files and builds
+# Generated packages and local release output
+*.ipa
+*.dmg
+/AniOS/dist/
+/dist/
+website/public/downloads/
+
+# Android and Gradle
 .gradle/
 local.properties
-.idea/
 captures/
 *.apk
 *.aab
 *.jks
 *.keystore
 
-# Generated iOS packages
-*.ipa
+# Website dependencies and output
+node_modules/
+website/dist/
+website/.astro/
+.astro/
 
-# Local release artifacts staged for upload
-/dist/
+# Local secrets and signing material
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
 
-# Freebuff Desktop project state
-.freebuff/
-
-# Editor and OS temporary files
-*.swp
-*~
-*.log
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/

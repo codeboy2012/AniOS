@@ -1,0 +1,445 @@
+---
+import CopyRow from "./CopyRow.astro";
+import { SITE, url } from "../data/site";
+import { stable } from "../data/releases";
+
+const latest = stable;
+if (!latest) throw new Error("Stable release data is missing");
+const ipa = latest.ipa;
+const sourceURL = url("/apps.json");
+const sideStoreSourceURL = url("/apps-sidestore.json");
+const ipaURL = ipa.downloadURL || url(`/downloads/${ipa.name}`);
+const altstore = `altstore://source?url=${encodeURIComponent(sourceURL)}`;
+const altstoreClassic = `altstore-classic://source?url=${encodeURIComponent(sourceURL)}`;
+const sidestore = `sidestore://source?url=${encodeURIComponent(sideStoreSourceURL)}`;
+const liveSource = `livecontainer://source?url=${encodeURIComponent(sourceURL)}`;
+const liveInstall = `livecontainer://install?url=${encodeURIComponent(ipaURL)}`;
+const sizeMB = (ipa.size / 1_000_000).toFixed(2);
+
+const methods = [
+  { id: "altstore", name: "AltStore", tag: "Classic / 2.x", note: "Source + signing" },
+  { id: "sidestore", name: "SideStore", tag: "0.6+", note: "Source + signing" },
+  { id: "livecontainer", name: "LiveContainer", tag: "Import", note: "No signing of its own" },
+  { id: "manual", name: "Manual", tag: "IPA", note: "Any signer" },
+];
+---
+
+<section class="install" aria-labelledby="install-title" id="install">
+  <div class="install__head">
+    <div>
+      <p class="eyebrow">Installation centre · Stable</p>
+      <h2 id="install-title">Add it once. Keep the right channel updated.</h2>
+    </div>
+    <p class="small install__meta">
+      AniOS Stable {latest.version} · build {latest.build} · iOS {SITE.minOS}+ · {sizeMB} MB<br />
+      Unsigned IPA. The sideloader signs it with your Apple ID.
+    </p>
+  </div>
+
+  <div class="install__tabs">
+    {methods.map((method, index) => (
+      <input
+        class="install__radio"
+        type="radio"
+        name="install-method"
+        id={`m-${method.id}`}
+        checked={index === 0}
+      />
+      <label class="install__tab" for={`m-${method.id}`}>
+        <span class="install__tab-name">{method.name}</span>
+        <span class="install__tab-note">{method.tag} · {method.note}</span>
+      </label>
+    ))}
+
+    <div class="install__panels">
+      <article class="install__panel" data-panel="altstore">
+        <div class="install__body">
+          <h3>AltStore</h3>
+          <p class="muted">
+            AltStore Classic 2.0 and later, and current AltStore 2.x builds, read AltSources.
+            Add the source once and AniOS appears under Sources; new versions show up when
+            AltStore refreshes that source.
+          </p>
+          <ol class="steps">
+            <li>Install AltStore on your iPhone or iPad and sign in with your Apple ID in Settings.</li>
+            <li>Tap <strong>Add AniOS source</strong> below, or copy the URL and add it from AltStore’s Sources tab.</li>
+            <li>Open AltStore → Sources → AniOS, then install AniOS Stable or AniOS Pre-Release. They are separate apps.</li>
+            <li>Trust the developer certificate in Settings → General → VPN &amp; Device Management if iOS asks.</li>
+          </ol>
+          <div class="btn-row">
+            <a class="btn btn--primary" href={altstore}>Add AniOS source</a>
+            <a class="btn btn--ghost" href={altstoreClassic}>Try altstore-classic://</a>
+            <a class="btn btn--ghost" href={ipaURL} download={ipa.name}>Download IPA</a>
+          </div>
+          <div class="install__copy">
+            <p class="small">Source URL — stable across releases</p>
+            <CopyRow value={sourceURL} label="Copy source" />
+          </div>
+          <details class="fix">
+            <summary>Troubleshooting</summary>
+            <ul>
+              <li>The button does nothing: install AltStore first, then open this page in Safari. In-app browsers do not hand off custom schemes.</li>
+              <li>“Could not fetch source”: check that the URL opens as JSON in Safari. A captive portal or private DNS filter can block it.</li>
+              <li>Install fails with “maximum number of apps”: free Apple IDs allow three sideloaded apps at once. Remove one and retry.</li>
+              <li>AltStore cannot sign: verify your Apple ID in AltStore settings and that the device is online. AltStore signs, not this website.</li>
+              <li>No updates appear: pull to refresh the source in AltStore. Background refresh is controlled by iOS and by AltStore, never by the website.</li>
+            </ul>
+          </details>
+        </div>
+        <aside class="install__aside">
+          <p class="mono">altstore://source</p>
+          <p class="small">One JSON source with two independent apps: AniOS Stable and AniOS Pre-Release, each with its own icon, version history and IPA.</p>
+          <a href="/apps.json" class="small">Inspect apps.json →</a>
+        </aside>
+      </article>
+
+      <article class="install__panel" data-panel="sidestore">
+        <div class="install__body">
+          <h3>SideStore</h3>
+          <p class="muted">
+            SideStore reads AltSources, but its published schema is stricter than AltStore’s.
+            AniOS therefore also publishes a SideStore-shaped source that is validated against
+            that schema. Use the SideStore link below.
+          </p>
+          <ol class="steps">
+            <li>Install SideStore and complete its pairing-file and WireGuard setup. AniOS does not replace those steps.</li>
+            <li>Tap <strong>Add to SideStore</strong>, or add the copied source URL from SideStore’s Sources tab.</li>
+            <li>Open Sources → AniOS and install either AniOS Stable or AniOS Pre-Release. SideStore signs with your Apple ID; a 7-day certificate needs refreshing.</li>
+            <li>Keep SideStore’s background refresh enabled so its certificate and sources stay current.</li>
+          </ol>
+          <div class="btn-row">
+            <a class="btn btn--primary" href={sidestore}>Add to SideStore</a>
+            <a class="btn btn--ghost" href={ipaURL} download={ipa.name}>Download IPA</a>
+          </div>
+          <div class="install__copy">
+            <p class="small">SideStore source URL</p>
+            <CopyRow value={sideStoreSourceURL} label="Copy source" />
+          </div>
+          <details class="fix">
+            <summary>Troubleshooting</summary>
+            <ul>
+              <li>SideStore rejects the source: use the SideStore link, not the AltStore one. The AltStore document contains legacy keys SideStore’s strict schema does not model.</li>
+              <li>Pairing or VPN errors happen before AniOS is involved: re-run SideStore’s pairing-file setup and confirm the WireGuard tunnel is active.</li>
+              <li>“App limit reached”: free Apple IDs allow three sideloaded apps. Remove one first.</li>
+              <li>Updates: refresh sources in SideStore, then update AniOS manually. No website can install in the background.</li>
+            </ul>
+          </details>
+        </div>
+        <aside class="install__aside">
+          <p class="mono">sidestore://source</p>
+          <p class="small">A dedicated manifest that passes SideStore’s required-field and no-extra-keys schema.</p>
+          <a href="/apps-sidestore.json" class="small">Inspect apps-sidestore.json →</a>
+        </aside>
+      </article>
+
+      <article class="install__panel" data-panel="livecontainer">
+        <div class="install__body">
+          <h3>LiveContainer</h3>
+          <p class="muted">
+            LiveContainer runs apps inside its own container and does not sign them itself; it
+            needs an already-signed LiveContainer from AltStore or SideStore. It can import an
+            IPA directly, and it understands AltStore-style sources.
+          </p>
+          <ol class="steps">
+            <li>Install LiveContainer through AltStore or SideStore first.</li>
+            <li>Tap <strong>Install IPA in LiveContainer</strong> to hand the download URL to the app, or save the IPA and import it with the + button or the share sheet.</li>
+            <li>Alternatively add the AniOS source URL from LiveContainer’s Sources tab and choose AniOS Stable or AniOS Pre-Release.</li>
+            <li>Launch the app from inside LiveContainer. Compatibility depends on the app; if it fails, install through AltStore or SideStore instead.</li>
+          </ol>
+          <div class="btn-row">
+            <a class="btn btn--primary" href={liveInstall}>Install IPA in LiveContainer</a>
+            <a class="btn btn--ghost" href={liveSource}>Add source to LiveContainer</a>
+            <a class="btn btn--ghost" href={ipaURL} download={ipa.name}>Save IPA</a>
+          </div>
+          <div class="install__copy">
+            <p class="small">IPA URL for a manual import</p>
+            <CopyRow value={ipaURL} label="Copy URL" />
+          </div>
+          <details class="fix">
+            <summary>Troubleshooting</summary>
+            <ul>
+              <li>The link opens nothing: LiveContainer must already be installed and signed. Install it through AltStore or SideStore first.</li>
+              <li>AniOS crashes inside the container: not every app is compatible with LiveContainer. Use AltStore or SideStore, which sign AniOS natively.</li>
+              <li>No update appears: refresh the source in LiveContainer, then install the newer version over the existing one.</li>
+            </ul>
+          </details>
+        </div>
+        <aside class="install__aside">
+          <p class="mono">livecontainer://install</p>
+          <p class="small">Verified scheme from LiveContainer’s documentation. Source import uses the AltStore-format manifest; no special LiveContainer format exists.</p>
+          <a href="https://github.com/LiveContainer/LiveContainer" class="small" rel="noopener">LiveContainer docs →</a>
+        </aside>
+      </article>
+
+      <article class="install__panel" data-panel="manual">
+        <div class="install__body">
+          <h3>Any other signer</h3>
+          <p class="muted">
+            The IPA is a standard arm64 iPhone/iPad build. Use it with Sideloadly, Xcode, TrollStore
+            or any tool that accepts an unsigned IPA and signs it with your own certificate.
+          </p>
+          <div class="download-box">
+            <div>
+              <p class="download-box__name">{ipa.name}</p>
+              <p class="small">iOS {latest.minOS}+ · build {latest.build} · {(ipa.size / 1_048_576).toFixed(2)} MiB · unsigned</p>
+            </div>
+            <a class="btn btn--primary" href={ipaURL} download={ipa.name}>Download IPA</a>
+          </div>
+          <div class="checksum">
+            <p class="small">SHA-256</p>
+            <CopyRow value={ipa.sha256} label="Copy hash" />
+          </div>
+          <div class="install__copy">
+            <p class="small">Permanent IPA URL</p>
+            <CopyRow value={ipaURL} label="Copy URL" />
+          </div>
+          <p class="small">
+            Apple does not allow installing an unsigned IPA directly. iOS will reject it until a
+            signing tool has re-signed it with a certificate your device trusts.
+          </p>
+        </div>
+        <aside class="install__aside">
+          <p class="mono">aarch64 · iphoneos</p>
+          <p class="small">Bundle {latest.bundleId}. The build is universal across iPhone and iPad; there is no separate iPad IPA.</p>
+          <a href={url("/releases/")} class="small">Release details →</a>
+        </aside>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+  .install {
+    width: min(100% - var(--gutter) * 2, var(--width));
+    margin-inline: auto;
+    padding-block: clamp(48px, 7vw, 88px);
+  }
+
+  .install__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
+
+  .install__meta {
+    text-align: right;
+    margin: 0;
+    line-height: 1.6;
+  }
+
+  .install__radio {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .install__tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .install__tab {
+    display: grid;
+    gap: 2px;
+    padding: 13px 16px;
+    border-radius: 14px 14px 0 0;
+    border: 1px solid transparent;
+    border-bottom: 0;
+    cursor: pointer;
+    color: var(--ink-soft);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .install__tab:hover {
+    color: var(--ink);
+  }
+
+  .install__tab-name {
+    font-weight: 700;
+    font-size: 0.94rem;
+    letter-spacing: -0.01em;
+  }
+
+  .install__tab-note {
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+    color: var(--ink-faint);
+  }
+
+  #m-altstore:checked ~ label[for="m-altstore"],
+  #m-sidestore:checked ~ label[for="m-sidestore"],
+  #m-livecontainer:checked ~ label[for="m-livecontainer"],
+  #m-manual:checked ~ label[for="m-manual"] {
+    background: var(--surface-solid);
+    border-color: var(--hairline);
+    color: var(--ink);
+    box-shadow: 0 -1px 0 0 var(--yuzu) inset;
+  }
+
+  #m-altstore:focus-visible ~ label[for="m-altstore"],
+  #m-sidestore:focus-visible ~ label[for="m-sidestore"],
+  #m-livecontainer:focus-visible ~ label[for="m-livecontainer"],
+  #m-manual:focus-visible ~ label[for="m-manual"] {
+    outline: 2px solid var(--yuzu);
+    outline-offset: 2px;
+  }
+
+  .install__panels {
+    border: 1px solid var(--hairline);
+    background: var(--surface-solid);
+    border-radius: 0 var(--radius-lg) var(--radius-lg) var(--radius-lg);
+    box-shadow: var(--shadow-soft);
+    overflow: hidden;
+  }
+
+  .install__panel {
+    display: none;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+
+  #m-altstore:checked ~ .install__panels [data-panel="altstore"],
+  #m-sidestore:checked ~ .install__panels [data-panel="sidestore"],
+  #m-livecontainer:checked ~ .install__panels [data-panel="livecontainer"],
+  #m-manual:checked ~ .install__panels [data-panel="manual"] {
+    display: grid;
+  }
+
+  .install__body {
+    padding: clamp(22px, 3vw, 36px);
+  }
+
+  .install__body h3 {
+    font-size: 1.35rem;
+    margin-bottom: 8px;
+  }
+
+  .install__aside {
+    padding: clamp(22px, 3vw, 36px);
+    border-left: 1px solid var(--hairline);
+    background: color-mix(in srgb, var(--raised) 35%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .install__aside .mono {
+    color: var(--ink-faint);
+    margin: 0;
+  }
+
+  .install__aside a {
+    margin-top: auto;
+    color: var(--ink-soft);
+  }
+
+  .steps {
+    margin: 16px 0 20px;
+    padding-left: 1.15em;
+    color: var(--ink-soft);
+    font-size: 0.94rem;
+  }
+
+  .steps li {
+    margin-bottom: 8px;
+  }
+
+  .steps li::marker {
+    color: var(--ink-faint);
+    font-family: var(--mono);
+    font-size: 0.8em;
+  }
+
+  .install__copy,
+  .checksum {
+    margin-top: 20px;
+  }
+
+  .install__copy p,
+  .checksum p {
+    margin-bottom: 7px;
+  }
+
+  .fix {
+    margin-top: 18px;
+    border-top: 1px solid var(--hairline);
+    padding-top: 14px;
+  }
+
+  .fix summary {
+    cursor: pointer;
+    font-size: 0.86rem;
+    font-weight: 650;
+    color: var(--ink-soft);
+  }
+
+  .fix summary:hover {
+    color: var(--ink);
+  }
+
+  .fix ul {
+    margin: 12px 0 0;
+    padding-left: 1.1em;
+    font-size: 0.86rem;
+    color: var(--ink-soft);
+    line-height: 1.65;
+  }
+
+  .fix li {
+    margin-bottom: 7px;
+  }
+
+  .download-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 18px 0;
+    padding: 16px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--raised) 30%, transparent);
+  }
+
+  .download-box__name {
+    margin: 0 0 3px;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .download-box .small {
+    margin: 0;
+  }
+
+  @media (max-width: 860px) {
+    .install__tabs {
+      grid-template-columns: 1fr 1fr;
+    }
+    .install__tab {
+      border-radius: 12px;
+      border: 1px solid var(--hairline);
+    }
+    .install__panel {
+      grid-template-columns: 1fr;
+    }
+    .install__aside {
+      border-left: 0;
+      border-top: 1px solid var(--hairline);
+    }
+    .install__aside a {
+      margin-top: 4px;
+    }
+    .install__panels {
+      border-radius: var(--radius);
+    }
+    .install__meta {
+      text-align: left;
+    }
+  }
+</style>

@@ -44,8 +44,8 @@ Not performed: installation or launch on a physical device or emulator.
 ## iOS
 
 ```sh
-xcodebuild -project AniApp.xcodeproj -scheme Ani -configuration Release \
-  -sdk iphoneos -derivedDataPath build-ios-release \
+xcodebuild -project legacy/ios-v1.2/AniApp.xcodeproj -scheme Ani \
+  -configuration Release -sdk iphoneos -derivedDataPath build-ios-release \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 
 # package

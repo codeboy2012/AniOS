@@ -1,0 +1,171 @@
+---
+import DocShell from "../../components/DocShell.astro";
+import { SITE } from "../../data/site";
+import { beta, stable } from "../../data/releases";
+
+if (!stable || !beta) throw new Error("Both release channels must exist before building the FAQ");
+const currentVersion = stable.version;
+
+const faqs = [
+  {
+    q: "What is the difference between AniOS Stable and AniOS Pre-Release?",
+    a: "They are two separate apps. AniOS Stable only receives verified stable releases and is the recommended channel. AniOS Pre-Release receives beta, development and release-candidate builds that may contain bugs or unfinished features. A beta build is never published as the stable release.",
+  },
+  {
+    q: "Which channel should I install?",
+    a: "Install AniOS Stable for everyday use. Install AniOS Pre-Release only if you intend to test the next development line. If you are unsure, choose Stable.",
+  },
+  {
+    q: "Can I install both channels at once?",
+    a: `Yes. Stable uses ${stable.bundleId} and Pre-Release uses ${beta.bundleId}, so iOS treats them as separate apps with separate icons, settings and local library data. Installing, updating or deleting one does not affect the other. A free Apple ID allows three sideloaded apps, so both channels use two slots.`,
+  },
+  {
+    q: "How do I switch channels?",
+    a: "Add the same source and install the other app by name: AniOS for Stable, AniOS Pre-Release for beta. Switching is an install, not an in-app setting. The new channel starts with its own empty library; there is no cross-channel sync.",
+  },
+  {
+    q: "Will a beta update replace my stable app?",
+    a: "No. The two channels have different bundle identifiers and separate source entries, maintained by separate pipelines. A beta update targets only AniOS Pre-Release; a stable update targets only AniOS Stable.",
+  },
+  {
+    q: "How do I report a beta bug?",
+    a: "Open an issue with a title starting with [Beta] and include the Pre-Release version and build, your device and iOS version, reproduction steps, and whether the same steps work in Stable. Do not include credentials or personal data.",
+  },
+  {
+    q: "Is AniOS on the App Store?",
+    a: "No. There is no App Store listing and no TestFlight beta. AniOS is distributed as an unsigned IPA that a sideloading tool signs with your Apple ID. This site will add a store link if one ever exists, but it will not invent one.",
+  },
+  {
+    q: "Do I need an Ani.pm account?",
+    a: "No. AniOS has no account of its own and does not require an Ani.pm login to browse. Features that depend on a signed-in Ani.pm session are marked as account-dependent in the app; playback uses the same web player the site provides.",
+  },
+  {
+    q: "Does the app track me?",
+    a: "No. There is no analytics SDK, no advertising identifier and no AniOS account. Your library and progress are stored locally. Catalogue requests go to Ani.pm, and video loads from the player Ani.pm embeds.",
+  },
+  {
+    q: "Why does iOS say the app is unsigned?",
+    a: "Because it is. Apple only installs signed code, so a sideloader must re-sign the IPA with a certificate your device trusts. That is the expected state, not a broken download.",
+  },
+  {
+    q: "How do updates work?",
+    a: "Add the source to AltStore, SideStore or LiveContainer. When the app refreshes its sources, it can see a newer version. Installing it is still your action, and iOS decides when the sideloader may run. Nothing updates silently.",
+  },
+  {
+    q: "Will my library survive an update?",
+    a: "Installing over the existing app normally preserves its local data. Deleting the app removes the library. There is no cross-device sync to restore it from.",
+  },
+  {
+    q: "Why is there no separate iPad app?",
+    a: "The IPA is universal. The iPad uses a top navigation bar instead of a sidebar and gives each section its own navigation stack. One build serves both device families.",
+  },
+  {
+    q: "Can I watch offline?",
+    a: "No. AniOS streams through Ani.pm’s player and does not cache video. Offline downloads are not a hidden feature.",
+  },
+  {
+    q: "Does AniOS work with a VPN or private DNS?",
+    a: "It should, as long as Ani.pm is reachable through that network. A filter that blocks the catalogue or the embedded player will break those parts of the app. The rest of the interface still opens.",
+  },
+  {
+    q: "What about Android, Apple TV and the watch?",
+    a: "The repository contains an older v1.2 Android wrapper and a v1.2 tvOS app; neither is AniOS. There is no watchOS, Android TV or Wear OS target. The platforms page lists each status rather than implying a download.",
+  },
+  {
+    q: "Can I build it myself?",
+    a: "Yes. The repository contains the Xcode project and the generator that produces it. Building for a device requires your own signing configuration; the published IPA is built unsigned for sideloading.",
+  },
+  {
+    q: "Is AniOS affiliated with Ani.pm?",
+    a: "No. AniOS is an independent client. Ani.pm supplies the catalogue, artwork and player; the app is not endorsed by or affiliated with it.",
+  },
+  {
+    q: "How do I report a bug?",
+    a: "Open an issue on the repository with the AniOS version, build, device, iOS version and reproduction steps. Security-sensitive reports should not include personal data or Apple ID details.",
+  },
+  {
+    q: "Why do the AltStore and SideStore source URLs differ?",
+    a: "SideStore publishes a stricter schema that rejects AltStore’s legacy keys. Each file is validated against the shape its consumer expects. Both files contain the same two apps and point at the same two IPAs.",
+  },
+];
+
+const issues = SITE.issues;
+---
+
+<DocShell
+  title="FAQ"
+  description="AniOS frequently asked questions: App Store status, accounts, tracking, unsigned builds, updates, library data, iPad layout, offline playback and the older Android and tvOS wrappers."
+  path="/docs/faq/"
+  heading="Frequently asked questions"
+  lede="Short answers to the things people ask before installing. Where the answer is “no”, it says no."
+  meta={`${faqs.length} questions · applies to AniOS Stable ${currentVersion} and AniOS Pre-Release ${beta.version}`}
+>
+  <div class="faq">
+    {faqs.map((item) => (
+      <details class="faq__item">
+        <summary>{item.q}</summary>
+        <p>{item.a}</p>
+      </details>
+    ))}
+  </div>
+
+  <h2>Still stuck?</h2>
+  <p>
+    Check <a href="/docs/installation/">installation</a> and
+    <a href="/docs/sideloading/">sideloading</a> first; they cover certificate expiry, app limits and
+    source refresh. For anything else, <a href={issues} rel="noopener">open an issue</a> with the
+    version, device and iOS version.
+  </p>
+  <div class="note">
+    <strong>Never post credentials.</strong> Issues are public. Do not include your Apple ID, an
+    app-specific password, a provisioning profile or a session cookie.
+  </div>
+</DocShell>
+
+<style>
+  .faq {
+    border-top: 1px solid var(--hairline);
+    margin-top: 10px;
+  }
+
+  .faq__item {
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .faq__item summary {
+    cursor: pointer;
+    padding: 18px 28px 18px 0;
+    font-weight: 650;
+    font-size: 1rem;
+    letter-spacing: -0.01em;
+    position: relative;
+    list-style: none;
+  }
+
+  .faq__item summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq__item summary::after {
+    content: "+";
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-weight: 400;
+    color: var(--ink-faint);
+    font-size: 1.2rem;
+  }
+
+  .faq__item[open] summary::after {
+    content: "−";
+  }
+
+  .faq__item p {
+    margin: 0 0 20px;
+    color: var(--ink-soft);
+    font-size: 0.94rem;
+    line-height: 1.7;
+    max-width: 72ch;
+  }
+</style>

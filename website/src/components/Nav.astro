@@ -1,0 +1,255 @@
+---
+import Sparkle from "./Sparkle.astro";
+import { NAV } from "../data/site";
+
+interface Props {
+  path: string;
+}
+const { path } = Astro.props;
+const isActive = (href: string) => path === href || (href !== "/" && path.startsWith(href));
+---
+
+<header class="nav">
+  <div class="wrap nav__inner">
+    <a class="brand" href="/" aria-label="AniOS home">
+      <span class="brand__mark"><Sparkle size={20} /></span>
+      <span class="brand__word">ANI</span>
+      <span class="brand__os">OS</span>
+    </a>
+
+    <nav class="nav__links" aria-label="Primary">
+      {NAV.map((item) => (
+        <a href={item.href} class:list={["nav__link", { "is-active": isActive(item.href) }]}
+           aria-current={isActive(item.href) ? "page" : undefined}>{item.label}</a>
+      ))}
+    </nav>
+
+    <div class="nav__actions">
+      <button class="theme" type="button" data-theme-toggle aria-label="Switch colour theme" title="Switch colour theme">
+        <svg class="theme__sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"></path>
+        </svg>
+        <svg class="theme__moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.8 6.8 0 0 0 9.8 9.8Z"></path>
+        </svg>
+      </button>
+      <a class="btn btn--primary btn--sm nav__cta" href="/download/">Get AniOS</a>
+
+      <details class="menu">
+        <summary aria-label="Open navigation menu">
+          <span></span><span></span>
+        </summary>
+        <div class="menu__panel glass">
+          {NAV.map((item) => (
+            <a href={item.href} class:list={["menu__link", { "is-active": isActive(item.href) }]}>{item.label}</a>
+          ))}
+          <a href="/docs/installation/" class="menu__link">Installation</a>
+          <a href="/changelog/" class="menu__link">Changelog</a>
+          <a href="/about/" class="menu__link">About</a>
+          <a href="/download/" class="btn btn--primary menu__cta">Get AniOS</a>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<style>
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--nav-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border-bottom: 1px solid color-mix(in srgb, var(--hairline) 70%, transparent);
+  }
+
+  .nav__inner {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-height: var(--nav-height);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    text-decoration: none;
+    letter-spacing: 0.1em;
+    font-weight: 800;
+    font-size: 1rem;
+  }
+
+  .brand__mark {
+    color: var(--yuzu);
+    align-self: center;
+    margin-right: 8px;
+    display: inline-flex;
+  }
+
+  .brand__word {
+    letter-spacing: 0.16em;
+  }
+
+  .brand__os {
+    font-size: 0.68rem;
+    color: var(--ink-faint);
+    letter-spacing: 0.16em;
+    margin-left: 1px;
+  }
+
+  .nav__links {
+    display: flex;
+    gap: 4px;
+    margin-left: 8px;
+  }
+
+  .nav__link {
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 550;
+    color: var(--ink-soft);
+    text-decoration: none;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+
+  .nav__link:hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+  }
+
+  .nav__link.is-active {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+
+  .nav__actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .theme {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--hairline);
+    background: transparent;
+    cursor: pointer;
+    color: var(--ink-soft);
+  }
+
+  .theme:hover {
+    color: var(--ink);
+    border-color: var(--ink-faint);
+  }
+
+  .theme__moon {
+    display: none;
+  }
+
+  :global([data-theme="dark"]) .theme__sun {
+    display: none;
+  }
+
+  :global([data-theme="dark"]) .theme__moon {
+    display: block;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .theme__sun {
+      display: none;
+    }
+    :global(:root:not([data-theme="light"])) .theme__moon {
+      display: block;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .nav__links {
+      display: none;
+    }
+    .nav__cta {
+      display: none;
+    }
+  }
+
+  @media (min-width: 861px) {
+    .menu {
+      display: none;
+    }
+  }
+
+  .menu {
+    position: relative;
+  }
+
+  .menu summary {
+    list-style: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--hairline);
+    display: grid;
+    place-content: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+
+  .menu summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .menu summary span {
+    display: block;
+    width: 15px;
+    height: 1.5px;
+    background: var(--ink);
+    transition: transform 0.18s ease;
+  }
+
+  .menu[open] summary span:first-child {
+    transform: translateY(3.25px) rotate(45deg);
+  }
+
+  .menu[open] summary span:last-child {
+    transform: translateY(-3.25px) rotate(-45deg);
+  }
+
+  .menu__panel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    width: min(78vw, 300px);
+    padding: 12px;
+    display: grid;
+    gap: 2px;
+    border-radius: var(--radius);
+    background: var(--surface-solid);
+  }
+
+  .menu__link {
+    padding: 10px 12px;
+    border-radius: 10px;
+    text-decoration: none;
+    font-weight: 550;
+    color: var(--ink-soft);
+  }
+
+  .menu__link:hover,
+  .menu__link.is-active {
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    color: var(--ink);
+  }
+
+  .menu__cta {
+    margin-top: 8px;
+    justify-content: center;
+  }
+</style>

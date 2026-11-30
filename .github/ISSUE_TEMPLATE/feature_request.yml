@@ -1,0 +1,68 @@
+name: Feature request
+description: Suggest a focused improvement to AniOS or its website
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe the problem before the solution. Large changes should be
+        discussed before implementation so scope and platform impact are clear.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - iPhone / iPad app
+        - Mac app
+        - Playback
+        - Library or settings
+        - Accessibility
+        - Website
+        - Documentation
+        - Distribution or release tooling
+        - Android (legacy)
+        - tvOS (legacy)
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is difficult, confusing or missing today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the smallest change that would solve the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing behavior, workarounds or a simpler option.
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Mockups, links or platform constraints. Do not attach unlicensed artwork.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and discussions.
+          required: true
+        - label: This request is within AniOS's scope as an independent Ani.pm client.
+          required: true
+        - label: I understand this is a volunteer project with no support entitlement.
+          required: true

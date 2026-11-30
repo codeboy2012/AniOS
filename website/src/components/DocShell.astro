@@ -1,0 +1,205 @@
+---
+import Base from "../layouts/Base.astro";
+import { DOCS_NAV } from "../data/docs";
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  heading: string;
+  lede?: string;
+  meta?: string;
+}
+const { title, description, path, heading, lede, meta } = Astro.props;
+---
+
+<Base title={title} description={description}>
+  <div class="wrap doc">
+    <aside class="doc__side">
+      <p class="doc__side-title">Documentation</p>
+      {DOCS_NAV.map((group) => (
+        <nav class="doc__group" aria-label={group.title}>
+          <p class="doc__group-title">{group.title}</p>
+          {group.links.map((link) => (
+            <a
+              href={link.href}
+              class:list={["doc__link", { "is-active": path === link.href }]}
+              aria-current={path === link.href ? "page" : undefined}
+            >{link.label}</a>
+          ))}
+        </nav>
+      ))}
+      <div class="doc__side-foot">
+        <p class="small">Source and issues</p>
+        <a class="small" href="https://github.com/codeboy2012/AniOS" rel="noopener">github.com/codeboy2012/AniOS →</a>
+      </div>
+    </aside>
+
+    <article class="doc__main">
+      <nav class="doc__crumb" aria-label="Breadcrumb">
+        <a href="/docs/">Docs</a>
+        <span aria-hidden="true">/</span>
+        <span>{heading}</span>
+      </nav>
+      <header class="doc__head">
+        <h1>{heading}</h1>
+        {lede && <p class="lede">{lede}</p>}
+        {meta && <p class="doc__meta mono">{meta}</p>}
+      </header>
+      <div class="prose doc__prose">
+        <slot />
+      </div>
+      <footer class="doc__foot">
+        <p class="small">
+          Found something wrong? <a href="https://github.com/codeboy2012/AniOS/issues" rel="noopener">Open an issue</a>.
+          Documentation changes are reviewed with the app.
+        </p>
+      </footer>
+    </article>
+  </div>
+</Base>
+
+<style>
+  .doc {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: clamp(28px, 5vw, 72px);
+    padding-block: clamp(32px, 5vw, 56px);
+    align-items: start;
+  }
+
+  .doc__side {
+    position: sticky;
+    top: calc(var(--nav-height) + 24px);
+    display: grid;
+    gap: 22px;
+    padding-right: 12px;
+  }
+
+  .doc__side-title {
+    margin: 0;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 700;
+  }
+
+  .doc__group {
+    display: grid;
+    gap: 1px;
+  }
+
+  .doc__group-title {
+    margin: 0 0 5px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .doc__link {
+    display: block;
+    padding: 6px 10px;
+    margin-left: -10px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+
+  .doc__link:hover {
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+    color: var(--ink);
+  }
+
+  .doc__link.is-active {
+    background: var(--yuzu-soft);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .doc__side-foot {
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .doc__side-foot p {
+    margin: 0 0 4px;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .doc__side-foot a {
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .doc__crumb {
+    display: flex;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: var(--ink-faint);
+    margin-bottom: 18px;
+  }
+
+  .doc__crumb a {
+    text-decoration: none;
+  }
+
+  .doc__crumb a:hover {
+    color: var(--ink);
+  }
+
+  .doc__head {
+    padding-bottom: 26px;
+    border-bottom: 1px solid var(--hairline);
+    margin-bottom: 30px;
+  }
+
+  .doc__head h1 {
+    font-size: clamp(2.1rem, 4.4vw, 3.2rem);
+    margin-bottom: 14px;
+  }
+
+  .doc__meta {
+    margin: 16px 0 0;
+    color: var(--ink-faint);
+  }
+
+  .doc__prose {
+    max-width: 100%;
+  }
+
+  .doc__foot {
+    margin-top: 48px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  @media (max-width: 820px) {
+    .doc {
+      grid-template-columns: 1fr;
+    }
+    .doc__side {
+      position: static;
+      padding-right: 0;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--hairline);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .doc__side-title,
+    .doc__side-foot {
+      display: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .doc__side {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

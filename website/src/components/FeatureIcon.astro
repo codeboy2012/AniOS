@@ -1,0 +1,22 @@
+---
+interface Props {
+  name: "swift" | "play" | "library" | "search" | "tune" | "lock" | "cloud" | "device";
+  size?: number;
+}
+const { name, size = 22 } = Astro.props;
+const paths: Record<string, string> = {
+  swift: "M4 7h16M4 12h10M4 17h13",
+  play: "M8 5.5v13l11-6.5-11-6.5Z",
+  library: "M4 5h4v14H4zM11 5h3v14h-3zM17 6l3 12-2 .5L15 6.5 17 6Z",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4 4",
+  tune: "M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6",
+  lock: "M6 10h12v10H6zM9 10V7a3 3 0 0 1 6 0v3",
+  cloud: "M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9Z",
+  device: "M8 3h8v18H8zM11 18h2",
+};
+---
+
+<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <path d={paths[name]}></path>
+</svg>

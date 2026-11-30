@@ -1,0 +1,298 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHero from "../../components/PageHero.astro";
+import { DOCS_NAV } from "../../data/docs";
+import { SITE, url } from "../../data/site";
+import { beta, generatedAt, stable } from "../../data/releases";
+
+if (!stable || !beta) throw new Error("Both release channels must exist before building the docs");
+const latest = stable;
+const cards = [
+  {
+    href: "/docs/channels/",
+    kicker: "Choose",
+    title: "Stable and Pre-Release",
+    body: "What each channel contains, which one to install, how to switch, whether both can coexist and how beta bugs are reported.",
+    meta: "5 min",
+  },
+  {
+    href: "/docs/installation/",
+    kicker: "Start here",
+    title: "Installation",
+    body: "AltStore, SideStore, LiveContainer and manual signing, with the exact steps and the links each method needs.",
+    meta: "5 min",
+  },
+  {
+    href: "/docs/sideloading/",
+    kicker: "Understand it",
+    title: "Sideloading",
+    body: "What signing actually does, why certificates expire, how sources refresh, and where each tool differs.",
+    meta: "8 min",
+  },
+  {
+    href: "/docs/faq/",
+    kicker: "Answers",
+    title: "FAQ",
+    body: "App Store status, iPad layout, accounts, updates, offline playback and the v1.2 wrappers.",
+    meta: "6 min",
+  },
+  {
+    href: "/features/",
+    kicker: "The app",
+    title: "Features",
+    body: "Playback, library, discovery, settings and the honest limitations of a client built on Ani.pm’s catalogue.",
+    meta: "7 min",
+  },
+  {
+    href: "/releases/",
+    kicker: "Reference",
+    title: "Releases",
+    body: "Version history, build numbers, checksums, assets and the source URLs that point at the newest build.",
+    meta: "Reference",
+  },
+  {
+    href: "/privacy/",
+    kicker: "Trust",
+    title: "Privacy",
+    body: "No analytics, no cookies, no account. What AniOS stores locally and what Ani.pm can see.",
+    meta: "4 min",
+  },
+];
+---
+
+<Base
+  title="Documentation"
+  description="AniOS documentation: installation through AltStore, SideStore or LiveContainer, signing and sideloading explained, FAQ, release reference and privacy."
+>
+  <PageHero
+    eyebrow="Documentation"
+    title="Everything you need, in the order you need it."
+    lede="Installation is the only part that requires care: the IPA is unsigned, so a sideloader has to sign it with your Apple ID. Everything after that is the app."
+    meta={`Stable ${latest.version} (${latest.build}) · Pre-Release ${beta.version} (${beta.build}) · docs updated ${generatedAt.slice(0, 10)}`}
+  />
+
+  <section class="section">
+    <div class="wrap">
+      <div class="doc-cards">
+        {cards.map((card) => (
+          <a class="doc-card" href={card.href}>
+            <div class="doc-card__top">
+              <span class="mono">{card.kicker}</span>
+              <span class="mono doc-card__meta">{card.meta}</span>
+            </div>
+            <h2>{card.title}</h2>
+            <p>{card.body}</p>
+            <span class="doc-card__arrow" aria-hidden="true">→</span>
+          </a>
+        ))}
+      </div>
+
+      <div class="quickstart">
+        <div class="quickstart__copy">
+          <p class="eyebrow">Quick start</p>
+          <h2>Add the source in under a minute.</h2>
+          <p class="small">
+            If you already have AltStore, SideStore or LiveContainer installed, this is the whole
+            setup. One source lists both AniOS Stable and AniOS Pre-Release; refresh it in the app
+            to see new versions in either channel.
+          </p>
+        </div>
+        <div class="quickstart__actions">
+          <div>
+            <p class="small">AltStore / LiveContainer source</p>
+            <code class="code">{url("/apps.json")}</code>
+          </div>
+          <div>
+            <p class="small">SideStore source</p>
+            <code class="code">{url("/apps-sidestore.json")}</code>
+          </div>
+          <div class="btn-row">
+            <a class="btn btn--primary btn--sm" href="/docs/installation/#altstore">AltStore steps</a>
+            <a class="btn btn--ghost btn--sm" href="/docs/installation/#sidestore">SideStore steps</a>
+            <a class="btn btn--ghost btn--sm" href="/docs/installation/#livecontainer">LiveContainer steps</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="wrap">
+      <div class="sections-list">
+        {DOCS_NAV.map((group) => (
+          <div>
+            <h2 class="sections-list__title">{group.title}</h2>
+            <ul>
+              {group.links.map((link) => (
+                <li><a href={link.href}>{link.label}</a></li>
+              ))}
+              <li><a href={SITE.repo} rel="noopener">Source code</a></li>
+              <li><a href={SITE.issues} rel="noopener">Issues</a></li>
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .doc-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .doc-card {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding: 24px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    background: var(--surface-solid);
+    text-decoration: none;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+
+  .doc-card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--yuzu) 55%, var(--hairline));
+  }
+
+  .doc-card__top {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 10px;
+    color: var(--ink-faint);
+    letter-spacing: 0.06em;
+  }
+
+  .doc-card__meta {
+    text-transform: uppercase;
+    font-size: 9px;
+  }
+
+  .doc-card h2 {
+    font-size: 1.35rem;
+  }
+
+  .doc-card p {
+    margin: 0;
+    font-size: 0.87rem;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+
+  .doc-card__arrow {
+    position: absolute;
+    right: 22px;
+    bottom: 18px;
+    color: var(--ink-faint);
+    transition: transform 0.2s ease, color 0.2s ease;
+  }
+
+  .doc-card:hover .doc-card__arrow {
+    transform: translateX(3px);
+    color: var(--ink);
+  }
+
+  .quickstart {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(24px, 4vw, 56px);
+    margin-top: 36px;
+    padding: clamp(24px, 3.4vw, 40px);
+    border-radius: var(--radius-lg);
+    background: #0b0d11;
+    color: #f2f3ee;
+  }
+
+  .quickstart .eyebrow {
+    color: rgba(242, 243, 238, 0.55);
+  }
+
+  .quickstart h2 {
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    margin-bottom: 12px;
+  }
+
+  .quickstart .small {
+    color: rgba(242, 243, 238, 0.6);
+  }
+
+  .quickstart__actions {
+    display: grid;
+    gap: 14px;
+    align-content: center;
+  }
+
+  .quickstart__actions .code {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #f2f3ee;
+  }
+
+  .quickstart__actions p {
+    margin-bottom: 5px;
+    color: rgba(242, 243, 238, 0.55);
+  }
+
+  .quickstart__actions .btn--ghost {
+    color: #f2f3ee;
+    border-color: rgba(242, 243, 238, 0.3);
+  }
+
+  .sections-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    padding-top: 28px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .sections-list__title {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 10px;
+  }
+
+  .sections-list ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+
+  .sections-list a {
+    font-size: 0.88rem;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+
+  .sections-list a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
+  @media (max-width: 900px) {
+    .doc-cards {
+      grid-template-columns: 1fr 1fr;
+    }
+    .quickstart {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .doc-cards,
+    .sections-list {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

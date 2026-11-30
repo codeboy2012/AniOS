@@ -1,0 +1,142 @@
+---
+import DocShell from "../../components/DocShell.astro";
+import { beta, stable } from "../../data/releases";
+
+if (!stable || !beta) throw new Error("Both release channels must exist before building the channels guide");
+---
+
+<DocShell
+  title="Stable and Pre-Release"
+  description="How the AniOS Stable and AniOS Pre-Release channels differ, which one to install, how to switch channels, whether both apps can coexist, how updates work and how to report beta bugs."
+  path="/docs/channels/"
+  heading="Stable and Pre-Release"
+  lede="AniOS is published as two separate applications, not one app with a switch. Pick the channel that matches how you use it; both are in the same source and can be installed at the same time."
+  meta={`Stable ${stable.version} (${stable.build}) · Pre-Release ${beta.version} (${beta.build}) · updated 2026-11-26`}
+>
+  <h2>The two channels</h2>
+  <table>
+    <thead>
+      <tr><th></th><th>AniOS Stable</th><th>AniOS Pre-Release</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Source entry</strong></td>
+        <td>AniOS</td>
+        <td>AniOS Pre-Release</td>
+      </tr>
+      <tr>
+        <td><strong>App name on the Home Screen</strong></td>
+        <td>Ani</td>
+        <td>AniOS Beta</td>
+      </tr>
+      <tr>
+        <td><strong>Bundle identifier</strong></td>
+        <td><code>{stable.bundleId}</code></td>
+        <td><code>{beta.bundleId}</code></td>
+      </tr>
+      <tr>
+        <td><strong>Current version</strong></td>
+        <td>{stable.version} ({stable.build})</td>
+        <td>{beta.version} ({beta.build})</td>
+      </tr>
+      <tr>
+        <td><strong>Contents</strong></td>
+        <td>Verified stable releases only</td>
+        <td>Beta, development and release-candidate builds</td>
+      </tr>
+      <tr>
+        <td><strong>Stability</strong></td>
+        <td>Recommended for everyday use</td>
+        <td>May contain bugs, unfinished features or regressions</td>
+      </tr>
+      <tr>
+        <td><strong>Updated by</strong></td>
+        <td>The stable release pipeline</td>
+        <td>The pre-release pipeline</td>
+      </tr>
+      <tr>
+        <td><strong>Data</strong></td>
+        <td>Its own sandbox</td>
+        <td>Its own sandbox, separate from Stable</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Which channel should I choose?</h2>
+  <p>
+    <strong>Choose AniOS Stable if you want to use the app.</strong> It receives only builds that
+    have been published as stable releases. It is the entry marked “Recommended” on the download
+    page and in the source.
+  </p>
+  <p>
+    <strong>Choose AniOS Pre-Release only if you intend to test.</strong> It is for people who want
+    to try the next development line and can tolerate breakage. It is labelled unstable in the
+    source, on the download page and in the app name. It is never advertised as the stable release.
+  </p>
+  <p class="small">
+    There is no automatic promotion. A beta build does not become the stable entry when it is
+    published; the stable pipeline publishes a separate stable release.
+  </p>
+
+  <h2>Can both be installed at the same time?</h2>
+  <p>
+    Yes. The two apps use different bundle identifiers, so iOS treats them as unrelated
+    applications:
+  </p>
+  <ul>
+    <li><code>{stable.bundleId}</code> — AniOS Stable.</li>
+    <li><code>{beta.bundleId}</code> — AniOS Pre-Release.</li>
+  </ul>
+  <p>
+    Each gets its own icon, display name, sandbox, settings and local library. Installing,
+    updating or deleting one does not move or delete the other’s data. Neither app uses App Groups
+    or shared defaults, so there is no shared storage between the channels.
+  </p>
+  <p class="small">
+    Free Apple IDs allow three sideloaded apps at once. Installing both channels uses two of those
+    slots, and each app has its own seven-day certificate to refresh.
+  </p>
+
+  <h2>How do I switch channels?</h2>
+  <ol>
+    <li>Add the AniOS source to AltStore or SideStore (or use the SideStore source URL).</li>
+    <li>Install the other app by name: <strong>AniOS</strong> for Stable, <strong>AniOS Pre-Release</strong> for beta.</li>
+    <li>Optionally delete the channel you no longer want. Deleting it removes only that app’s data.</li>
+  </ol>
+  <p>
+    Switching is an install, not a setting. There is no in-app toggle, because the channels are
+    separate binaries with separate identities. If you want your library in the other channel, it
+    will start empty; there is no cross-channel sync or export.
+  </p>
+
+  <h2>How updates work</h2>
+  <ul>
+    <li><strong>Stable</strong> updates only when the stable pipeline publishes a new stable release. It never receives a beta build.</li>
+    <li><strong>Pre-Release</strong> updates only when the pre-release pipeline publishes a new beta build. It never replaces the stable app.</li>
+    <li>Refreshing the source makes a new version visible. Installing it is still your action; nothing updates silently.</li>
+    <li>Installing a newer build over the same app preserves that app’s local data. Deleting the app removes it.</li>
+    <li>Each pipeline preserves the other channel’s source entry. A failed or incomplete build publishes neither.</li>
+  </ul>
+
+  <h2>Reporting a beta bug</h2>
+  <p>
+    Open an issue at the project’s issue tracker and start the title with <code>[Beta]</code>. Include:
+  </p>
+  <ul>
+    <li>The channel (Pre-Release) and the exact version and build from the app or the download page.</li>
+    <li>Device model and iOS version.</li>
+    <li>What you did, what happened, and what you expected.</li>
+    <li>Whether the same steps work in AniOS Stable, if you have it installed.</li>
+    <li>A screenshot or screen recording when the problem is visual. Do not include credentials or personal data.</li>
+  </ul>
+  <p>
+    Beta reports are read against the beta history. Please do not report a beta regression as a
+    stable release bug without saying which channel you are running.
+  </p>
+
+  <div class="note">
+    <strong>Unsigned builds.</strong> Both channels ship as unsigned IPAs. AltStore, SideStore or
+    LiveContainer signs them with your Apple ID; the channel difference is version policy, not
+    signing. Certificate expiry, app limits and revocation apply equally to both.
+  </div>
+</DocShell>

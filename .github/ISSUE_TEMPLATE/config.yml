@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/codeboy2012/AniOS/blob/main/docs/README.md
+    about: Installation, building, testing, distribution and architecture.
+  - name: Security report
+    url: https://github.com/codeboy2012/AniOS/security/policy
+    about: Report vulnerabilities privately; do not open a public issue.
+  - name: Support guidance
+    url: https://github.com/codeboy2012/AniOS/blob/main/SUPPORT.md
+    about: What to include and what this project cannot help with.

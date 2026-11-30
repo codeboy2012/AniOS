@@ -1,0 +1,329 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHero from "../components/PageHero.astro";
+import { SITE } from "../data/site";
+import { betaReleases, stableReleases } from "../data/releases";
+
+if (stableReleases.length === 0 || betaReleases.length === 0) {
+  throw new Error("Both release channels must exist before building the changelog");
+}
+
+const blocks = [
+  {
+    channel: "stable" as const,
+    title: "AniOS Stable",
+    label: "Only verified stable releases",
+    releases: stableReleases,
+  },
+  {
+    channel: "beta" as const,
+    title: "AniOS Pre-Release",
+    label: "Beta and development builds · may be unstable",
+    releases: betaReleases,
+  },
+];
+---
+
+<Base
+  title="Changelog"
+  description="The AniOS changelog by channel: stable releases and pre-release development builds, with versions, build numbers, dates and release notes kept separate."
+>
+  <PageHero
+    eyebrow="Changelog"
+    title="What shipped, and on which channel."
+    lede="Stable and Pre-Release keep separate histories. A beta build is never shown as the latest stable release. Both histories are generated from the same release data as the source manifests."
+    meta={`Stable ${stableReleases[0].version} (${stableReleases[0].build}) · Pre-Release ${betaReleases[0].version} (${betaReleases[0].build})`}
+  />
+
+  <section class="section">
+    <div class="wrap">
+      {blocks.map((block) => (
+        <div class:list={["channel-block", { "channel-block--beta": block.channel === "beta" }]}>
+          <header class="channel-block__head">
+            <div>
+              <p class="eyebrow">{block.channel === "stable" ? "Channel 01" : "Channel 02"}</p>
+              <h2>{block.title}</h2>
+              <p class="small">{block.label}</p>
+            </div>
+            <span class:list={["tag", block.channel === "stable" ? "tag--live" : "beta-tag"]}>
+              {block.channel === "stable" ? "Recommended" : "Testing"}
+            </span>
+          </header>
+
+          {block.channel === "beta" && (
+            <div class="beta-note" role="note">
+              These builds are for testing. They may contain bugs or unfinished features and are
+              installed as a separate app, not as an update to AniOS Stable.
+            </div>
+          )}
+
+          <div class="timeline">
+            {block.releases.map((release, index) => (
+              <article class="entry" id={`v${release.version}-${release.channel}`}>
+                <div class="entry__rail">
+                  <span class="entry__dot"></span>
+                  {index < block.releases.length - 1 && <span class="entry__line"></span>}
+                </div>
+                <div class="entry__body">
+                  <header class="entry__head">
+                    <div>
+                      <h3>{release.name}</h3>
+                      <p class="small">
+                        {release.date} · build {release.build} · {release.channelLabel}
+                        {index === 0 ? " · latest in this channel" : ""}
+                      </p>
+                    </div>
+                    <span class="tag tag--plain">{release.status}</span>
+                  </header>
+                  <p class="entry__summary">{release.summary}</p>
+                  <ul class="entry__notes">
+                    {release.notes.map((note) => <li>{note}</li>)}
+                  </ul>
+                  <div class="entry__foot">
+                    <span class="mono">SHA-256 {release.ipa.sha256.slice(0, 16)}…</span>
+                    <a href={`/releases/#v${release.version}-${release.channel}`}>
+                      Assets and install options →
+                    </a>
+                  </div>
+                </div>
+              </article>
+            ))}
+
+            {block.channel === "stable" && (
+              <article class="entry entry--past">
+                <div class="entry__rail"><span class="entry__dot"></span></div>
+                <div class="entry__body">
+                  <header class="entry__head">
+                    <div>
+                      <h3>Before 2.0</h3>
+                      <p class="small">Internal milestones · never distributed</p>
+                    </div>
+                  </header>
+                  <p class="entry__summary">
+                    AniOS was rebuilt in stages before its first public release: a native shell, a
+                    settings domain model, a player pass and the iPad navigation change. Those builds
+                    were not published and are not offered as downloads. The 2.0 notes above describe
+                    the cumulative result.
+                  </p>
+                </div>
+              </article>
+            )}
+          </div>
+        </div>
+      ))}
+
+      <div class="subscribe">
+        <div>
+          <h2>Stay current without an account.</h2>
+          <p class="small">
+            Follow the GitHub releases feed, or add the AniOS source to your sideloader and refresh
+            it when you want to check. Stable and pre-release notes arrive separately; this site
+            sends no notifications and cannot push an update to your device.
+          </p>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn--primary" href={`${SITE.repo}/releases`} rel="noopener">GitHub Releases</a>
+          <a class="btn btn--ghost" href="/docs/channels/">How channels work</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .channel-block {
+    margin-bottom: 42px;
+  }
+
+  .channel-block__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .channel-block__head h2 {
+    margin: 4px 0 2px;
+  }
+
+  .channel-block__head .small {
+    margin: 0;
+  }
+
+  .beta-tag {
+    border-color: color-mix(in srgb, #ffb15b 55%, var(--hairline));
+    color: color-mix(in srgb, #a25a00 70%, var(--ink));
+    background: color-mix(in srgb, #ffb15b 14%, transparent);
+  }
+
+  .beta-note {
+    margin-bottom: 20px;
+    padding: 13px 16px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, #ffb15b 45%, var(--hairline));
+    background: color-mix(in srgb, #ffb15b 10%, transparent);
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+
+  .timeline {
+    max-width: 880px;
+  }
+
+  .entry {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 18px;
+    padding-bottom: 24px;
+    scroll-margin-top: calc(var(--nav-height) + 24px);
+  }
+
+  .entry__rail {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    padding-top: 10px;
+  }
+
+  .entry__dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--yuzu);
+    box-shadow: 0 0 0 4px var(--yuzu-soft);
+    position: relative;
+    z-index: 1;
+  }
+
+  .channel-block--beta .entry__dot {
+    background: #ffb15b;
+    box-shadow: 0 0 0 4px color-mix(in srgb, #ffb15b 18%, transparent);
+  }
+
+  .entry__line {
+    position: absolute;
+    top: 22px;
+    bottom: -34px;
+    width: 1px;
+    background: var(--hairline);
+  }
+
+  .entry--past .entry__dot {
+    background: var(--ink-faint);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink-faint) 15%, transparent);
+  }
+
+  .entry__body {
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    background: var(--surface-solid);
+    padding: clamp(20px, 3vw, 32px);
+  }
+
+  .entry--past .entry__body {
+    background: transparent;
+    border-style: dashed;
+  }
+
+  .entry__head {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: start;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .entry h3 {
+    font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+    margin-bottom: 4px;
+  }
+
+  .entry__head .small {
+    margin: 0;
+  }
+
+  .tag--plain {
+    text-transform: capitalize;
+  }
+
+  .entry__summary {
+    color: var(--ink-soft);
+    font-size: 0.94rem;
+    line-height: 1.65;
+    max-width: 58ch;
+  }
+
+  .entry__notes {
+    margin: 16px 0;
+    padding-left: 1.1em;
+    color: var(--ink-soft);
+    font-size: 0.88rem;
+    line-height: 1.7;
+  }
+
+  .entry__notes li {
+    margin-bottom: 6px;
+  }
+
+  .entry__notes li::marker {
+    color: var(--yuzu);
+  }
+
+  .channel-block--beta .entry__notes li::marker {
+    color: #ffb15b;
+  }
+
+  .entry__foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 14px;
+    border-top: 1px solid var(--hairline);
+    font-size: 0.8rem;
+  }
+
+  .entry__foot .mono {
+    color: var(--ink-faint);
+    font-size: 0.68rem;
+  }
+
+  .subscribe {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: clamp(22px, 3vw, 32px);
+    border-radius: var(--radius);
+    background: var(--yuzu-soft);
+    border: 1px solid color-mix(in srgb, var(--yuzu) 40%, var(--hairline));
+  }
+
+  .subscribe h2 {
+    font-size: clamp(1.3rem, 2.2vw, 1.7rem);
+    margin-bottom: 6px;
+  }
+
+  .subscribe p {
+    max-width: 60ch;
+    margin: 0;
+  }
+
+  @media (max-width: 640px) {
+    .entry {
+      grid-template-columns: 14px minmax(0, 1fr);
+      gap: 10px;
+    }
+    .entry__dot {
+      width: 8px;
+      height: 8px;
+    }
+  }
+</style>

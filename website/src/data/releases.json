@@ -1,0 +1,123 @@
+{
+  "generatedAt": "2026-11-30T03:13:56.295Z",
+  "channels": {
+    "stable": {
+      "version": "2.2",
+      "build": "4",
+      "bundleId": "com.anipm.anios",
+      "name": "AniOS Stable"
+    },
+    "beta": {
+      "version": "2.1",
+      "build": "3",
+      "bundleId": "com.anipm.anios.beta",
+      "name": "AniOS Beta"
+    }
+  },
+  "releases": [
+    {
+      "version": "2.2",
+      "build": "4",
+      "date": "2026-11-30",
+      "channel": "stable",
+      "channelLabel": "Stable",
+      "name": "AniOS 2.2",
+      "summary": "The native Ani.pm client, rebuilt for iPhone, iPad and Mac.",
+      "bundleId": "com.anipm.anios",
+      "minOS": "17.0",
+      "signed": false,
+      "status": "verified",
+      "ipa": {
+        "name": "AniOS-2.2-unsigned.ipa",
+        "size": 3156415,
+        "sha256": "e10428347956c708b314daf2ce7d793dfee0e8c60351a90386693132979d5d71",
+        "downloadURL": "https://codeboy2012.github.io/AniOS/downloads/AniOS-2.2-unsigned.ipa"
+      },
+      "dmg": {
+        "name": "Ani-2.2.dmg",
+        "size": 4565996,
+        "sha256": "22d76538ae42ceaf61983bfb3ee33095e598069cc4bbd4d177261d1e138d9b33",
+        "downloadURL": "https://codeboy2012.github.io/AniOS/downloads/Ani-2.2.dmg"
+      },
+      "notes": [
+        "AniOS 2.2 is the first public stable release of the consolidated settings build.",
+        "Settings",
+        "108 settings in 9 categories, replacing 217 entries across 13 categories.",
+        "One Privacy → Hide adult content everywhere master switch, enabled by default.",
+        "Text size, Reduce Motion and Reduce Transparency now live only under Accessibility.",
+        "Account placeholder and duplicate clear actions removed.",
+        "Developer is limited to diagnostics and the service host; Storage & Data is limited to history, cache and local data.",
+        "Schema-2 settings migrate to schema 3 without losing customised appearance, playback, adult-filter or host preferences.",
+        "Repository",
+        "The project is public at https://github.com/codeboy2012/AniOS.",
+        "Documentation, licensing, website and release workflows are consolidated in the repository root.",
+        "Install",
+        "The IPA is unsigned. AltStore, SideStore or LiveContainer signs it with your own Apple ID. iPhone and iPad require iOS 17 or later. The macOS DMG is Universal 2, ad-hoc signed and not notarised; macOS 14 or later is required.",
+        "Verification",
+        "76 unit tests executed, 3 opt-in live tests skipped, 0 failures.",
+        "All nine Settings categories, search, info panels, the privacy master switch and the service-host screen passed an iPad UI walkthrough.",
+        "Both player control modes passed native playback, pause, seek and mute checks; episode stepping and landscape checks are included in the UI probe.",
+        "iOS Debug, Release and Release-Beta and macOS Debug, Release and Release-Beta builds passed.",
+        "Physical-device playback, AirPlay/Picture in Picture and sideloader installation were not verified in this environment."
+      ]
+    },
+    {
+      "version": "2.1",
+      "build": "3",
+      "date": "2026-11-26",
+      "channel": "beta",
+      "channelLabel": "Pre-Release",
+      "name": "AniOS Pre-Release 2.1",
+      "summary": "Pre-release builds for testing the next AniOS development line.",
+      "bundleId": "com.anipm.anios.beta",
+      "minOS": "17.0",
+      "signed": false,
+      "status": "verified",
+      "ipa": {
+        "name": "AniOS-2.1-beta-unsigned.ipa",
+        "size": 2639403,
+        "sha256": "b9b1f6a184d868097a929c607e85197b15b2e03021b1a4324ed1a94be6265181",
+        "downloadURL": "https://codeboy2012.github.io/AniOS/downloads/AniOS-2.1-beta-unsigned.ipa"
+      },
+      "notes": [
+        "First pre-release build of the 2.1 development line.",
+        "Separate beta packaging: distinct bundle identifier, display name and icon, so it can sit next to AniOS Stable.",
+        "Shares the 2.0 native shell; testing channel only, so expect unfinished changes and bugs.",
+        "No App Store or TestFlight channel exists."
+      ]
+    },
+    {
+      "version": "2.0",
+      "build": "2",
+      "date": "2026-11-26",
+      "channel": "stable",
+      "channelLabel": "Stable",
+      "name": "AniOS 2.0",
+      "summary": "The native Ani.pm client, rebuilt for iPhone, iPad and Mac.",
+      "bundleId": "com.anipm.anios",
+      "minOS": "17.0",
+      "signed": false,
+      "status": "verified",
+      "ipa": {
+        "name": "AniOS-2.0-unsigned.ipa",
+        "size": 3050481,
+        "sha256": "3cda5097a8f37ea3da6c5b5e4d480771a1eefae5ccaf7765a035344f7c57528d",
+        "downloadURL": "https://codeboy2012.github.io/AniOS/downloads/AniOS-2.0-unsigned.ipa"
+      },
+      "dmg": {
+        "name": "Ani-2.0.dmg",
+        "size": 4215023,
+        "sha256": "64385957196c9c7077b516a4fb78ce3686aa7572bcc8c0a9b918a064a1dcd26e",
+        "downloadURL": "https://codeboy2012.github.io/AniOS/downloads/Ani-2.0.dmg"
+      },
+      "notes": [
+        "A new native shell in SwiftUI, built around the AniOS ink, bone and yuzu palette.",
+        "Universal iPhone and iPad layout: the iPad uses the top navigation bar instead of a sidebar, with a separate navigation stack per section.",
+        "Home, Discover, Search, Library and Settings rebuilt for the 2.0 information architecture.",
+        "Player reliability work: episode switching, resume position, full-screen behaviour and playback recovery.",
+        "A settings system with typed domains, account-unavailable states and searchable options.",
+        "First public AniOS build. Distributed unsigned for sideloading; there is no App Store or TestFlight channel."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+---
+import DocShell from "../../components/DocShell.astro";
+import CopyRow from "../../components/CopyRow.astro";
+import { url } from "../../data/site";
+import { beta, stable } from "../../data/releases";
+
+if (!stable || !beta) throw new Error("Both release channels must exist before building this page");
+const latest = stable;
+const sourceURL = url("/apps.json");
+const sideStoreURL = url("/apps-sidestore.json");
+---
+
+<DocShell
+  title="Sideloading"
+  description="How sideloading AniOS works: unsigned IPAs, AltStore and SideStore source formats, LiveContainer imports, URL schemes, certificate expiry, app limits and honest update behaviour."
+  path="/docs/sideloading/"
+  heading="Sideloading, explained"
+  lede="AltStore, SideStore and LiveContainer do not share one installation mechanism. This page documents what each actually supports, what the website can and cannot do, and the limits iOS imposes."
+  meta="Verified against vendor documentation · reviewed 2026-11-26"
+>
+  <h2>Why an unsigned IPA?</h2>
+  <p>
+    Apple only installs apps whose code signature chains to a certificate the device trusts. An
+    App Store build is signed by Apple; a development build is signed by a developer certificate and
+    a provisioning profile that lists the device. AniOS is not on the App Store, and the project does
+    not distribute a shared signing certificate, so the published IPA is deliberately unsigned.
+  </p>
+  <p>
+    A sideloader signs that IPA with <em>your</em> Apple ID and installs it. This is why the IPA alone
+    cannot be tapped to install, and why every guide here starts with a signing tool.
+  </p>
+
+  <h2>The three mechanisms</h2>
+  <table>
+    <thead>
+      <tr><th>Tool</th><th>How it gets AniOS</th><th>Who signs</th><th>Update behaviour</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>AltStore</td>
+        <td>AltSource manifest (<code>apps.json</code>) or a local IPA</td>
+        <td>AltStore, with your Apple ID</td>
+        <td>Source refresh shows new versions; install is manual</td>
+      </tr>
+      <tr>
+        <td>SideStore</td>
+        <td>AltSource-compatible manifest, or a local IPA</td>
+        <td>SideStore, with your Apple ID</td>
+        <td>Source refresh + manual update; certificate refresh is separate</td>
+      </tr>
+      <tr>
+        <td>LiveContainer</td>
+        <td>IPA import, share sheet, or an AltStore-style source</td>
+        <td>LiveContainer’s own container signature</td>
+        <td>Refresh the source or import a newer IPA; app-specific compatibility</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="small">
+    LiveContainer’s documentation describes AltStore source support and the
+    <code>livecontainer://</code> schemes. It does not define a separate source format, so AniOS does
+    not publish a “LiveContainer manifest”.
+  </p>
+
+  <h2>Two channels in one source</h2>
+  <p>
+    Both source documents list two independent applications. <strong>AniOS</strong> is the stable
+    channel; <strong>AniOS Pre-Release</strong> is the beta channel. Their bundle identifiers are
+    <code>{stable.bundleId}</code> and <code>{beta.bundleId}</code>, so they can be installed at
+    the same time without sharing data or replacing each other.
+  </p>
+  <ul>
+    <li>The stable entry only lists verified stable releases.</li>
+    <li>The pre-release entry only lists beta and development builds.</li>
+    <li>Each pipeline updates only its own entry and preserves the other.</li>
+    <li>A beta build is never presented as the latest stable release.</li>
+  </ul>
+
+  <h2>Source manifests</h2>
+  <p>
+    Two files are published. Both are static JSON, both are regenerated from the same release data,
+    and both stay at the same URL across releases. Each contains both channel entries.
+  </p>
+  <dl class="spec">
+    <div>
+      <dt>AltStore / LiveContainer</dt>
+      <dd><code>{sourceURL}</code></dd>
+    </div>
+    <div>
+      <dt>SideStore</dt>
+      <dd><code>{sideStoreURL}</code></dd>
+    </div>
+  </dl>
+  <p>
+    The AltStore document includes the full AltSource fields: app metadata, screenshots, permissions
+    and a per-app <code>versions</code> array ordered newest first. The SideStore document is
+    deliberately minimal and passes SideStore’s strict schema, which does not allow the extra legacy
+    keys AltStore tolerates. Stable and pre-release version histories are kept separate in both.
+  </p>
+  <div class="note">
+    <strong>Not the same as compatibility testing.</strong> The manifests are validated as JSON
+    against their schemas and checked for bundle ID, version, date, URL, size and checksum. They have
+    not been added to a physical AltStore, SideStore or LiveContainer installation in this
+    environment; see the website’s research notes for exactly what was and was not verified.
+  </div>
+
+  <h2>URL schemes</h2>
+  <p>Each scheme below is documented by its vendor. The buttons on this site use them; a scheme only works when the app is installed.</p>
+  <table>
+    <thead>
+      <tr><th>Action</th><th>Scheme</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Add source to AltStore</td>
+        <td><code>altstore://source?url=…</code></td>
+        <td>AltStore 2.2 also accepts <code>altstore-classic://source?url=…</code></td>
+      </tr>
+      <tr>
+        <td>Add source to SideStore</td>
+        <td><code>sidestore://source?url=…</code></td>
+        <td>Use the SideStore manifest URL</td>
+      </tr>
+      <tr>
+        <td>Add source to LiveContainer</td>
+        <td><code>livecontainer://source?url=…</code></td>
+        <td>AltStore-format manifest</td>
+      </tr>
+      <tr>
+        <td>Install an IPA in LiveContainer</td>
+        <td><code>livecontainer://install?url=…</code></td>
+        <td>Passes the IPA URL to the app</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="small">
+    The source URL inside each scheme is percent-encoded. There is no generic
+    <code>ipa://</code> handler on iOS, and AniOS does not register one.
+  </p>
+
+  <h2>Certificates, expiry and app limits</h2>
+  <ul>
+    <li><strong>Free Apple ID:</strong> seven-day certificates, three sideloaded apps, and the certificate is tied to one device at a time.</li>
+    <li><strong>Paid Apple Developer Program:</strong> one-year certificates and a higher app limit.</li>
+    <li><strong>Expiry:</strong> the app stops launching when its certificate expires. Refresh with the sideloader; reinstalling over the app usually preserves its data.</li>
+    <li><strong>Revocation:</strong> Apple can revoke certificates. That is outside the project’s control.</li>
+    <li><strong>AltStore / SideStore</strong> sign each app; <strong>LiveContainer</strong> signs its container and runs guests inside it.</li>
+  </ul>
+
+  <h2>What this website will not do</h2>
+  <ul>
+    <li>Install an app directly from Safari.</li>
+    <li>Provide or share a signing certificate.</li>
+    <li>Force, schedule or silently perform an update on your device.</li>
+    <li>Bypass certificate expiry, app limits or Apple’s device registration.</li>
+    <li>Claim compatibility with a sideloader version that has not been documented.</li>
+  </ul>
+
+  <h2>Verify a manifest</h2>
+  <p>The published files must satisfy the same invariants the pipeline enforces:</p>
+  <ul>
+    <li>Top-level <code>name</code>, <code>identifier</code> and a non-empty <code>apps</code> array.</li>
+    <li>Two apps with distinct bundle identifiers: <code>{stable.bundleId}</code> and <code>{beta.bundleId}</code>.</li>
+    <li>Every app has a developer name, description and icon URL.</li>
+    <li>Every version has a version string, ISO-8601 date, HTTPS download URL and positive size.</li>
+    <li>Versions are newest first and no version/build pair repeats.</li>
+    <li>The newest download URL in each app points at that channel’s published IPA.</li>
+    <li>Each channel’s history contains only releases from that channel.</li>
+  </ul>
+  <CopyRow value={sourceURL} label="Copy source" />
+  <p class="small">
+    Current stable manifest: AniOS {latest.version} build {latest.build}, {latest.ipa.size.toLocaleString("en-US")} bytes,
+    SHA-256 <code>{latest.ipa.sha256}</code>. Current pre-release: {beta.version} build {beta.build},
+    SHA-256 <code>{beta.ipa.sha256}</code>.
+  </p>
+</DocShell>
+
+<style>
+  .spec {
+    display: grid;
+    gap: 10px;
+    margin: 18px 0 24px;
+  }
+
+  .spec div {
+    display: grid;
+    gap: 3px;
+    padding: 12px 14px;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: var(--code-bg);
+  }
+
+  .spec dt {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .spec dd {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    overflow-wrap: anywhere;
+  }
+
+  .prose code {
+    overflow-wrap: anywhere;
+  }
+</style>

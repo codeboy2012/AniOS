@@ -1,0 +1,319 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-26T19:59:36Z",
+  "source": {
+    "repository": "codeboy2012/Ani.pm",
+    "url": "https://github.com/codeboy2012/AniOS",
+    "api": "GitHub REST API v2022-11-28",
+    "visibility": "private",
+    "authenticated": true
+  },
+  "cache": {
+    "ttlMinutes": 30,
+    "refresh": "GitHub Actions scheduled deployment; no per-visitor GitHub API calls",
+    "note": "The site reads this normalized JSON. If a refresh fails, the previous successful file is retained."
+  },
+  "repository": {
+    "fullName": "codeboy2012/Ani.pm",
+    "defaultBranch": "main",
+    "private": true,
+    "visibility": "private",
+    "stars": 0,
+    "forks": 0,
+    "watchers": 0,
+    "sizeKb": 36980,
+    "createdAt": "2026-10-07T01:09:16Z",
+    "pushedAt": "2026-11-26T02:53:58Z",
+    "updatedAt": "2026-11-26T03:38:10Z",
+    "license": null,
+    "url": "https://github.com/codeboy2012/AniOS",
+    "watchersNote": "Watchers are repository subscribers, not active or unique users."
+  },
+  "issues": {
+    "open": 0,
+    "closed": 0,
+    "total": 0,
+    "recent": [],
+    "complete": true
+  },
+  "pullRequests": {
+    "open": 0,
+    "merged": 0,
+    "closedUnmerged": 0,
+    "closed": 0,
+    "total": 0,
+    "recent": [],
+    "complete": true
+  },
+  "contributors": {
+    "total": 1,
+    "recent": [
+      {
+        "login": "codeboy2012",
+        "commitsLast90Days": 59,
+        "contributions": 59
+      }
+    ],
+    "complete": true
+  },
+  "commits": {
+    "latest": {
+      "sha": "bfc865f7aea4873c13ea77a95021098915b41de0",
+      "shortSha": "bfc865f",
+      "message": "chore: release 1.2 for iOS, tvOS and Android",
+      "date": "2026-11-26T02:53:51Z",
+      "url": "https://github.com/codeboy2012/AniOS/commit/bfc865f7aea4873c13ea77a95021098915b41de0",
+      "author": {
+        "login": "codeboy2012",
+        "name": "CodeBoy2012"
+      }
+    },
+    "recent": [
+      {
+        "sha": "bfc865f7aea4873c13ea77a95021098915b41de0",
+        "shortSha": "bfc865f",
+        "message": "chore: release 1.2 for iOS, tvOS and Android",
+        "date": "2026-11-26T02:53:51Z",
+        "url": "https://github.com/codeboy2012/AniOS/commit/bfc865f7aea4873c13ea77a95021098915b41de0",
+        "author": {
+          "login": "codeboy2012",
+          "name": "CodeBoy2012"
+        }
+      },
+      {
+        "sha": "80851140deb4cdb78ee11d8de8009eb2cdecb540",
+        "shortSha": "8085114",
+        "message": "chore: make the Android Gradle wrapper executable",
+        "date": "2026-11-26T02:38:34Z",
+        "url": "https://github.com/codeboy2012/AniOS/commit/80851140deb4cdb78ee11d8de8009eb2cdecb540",
+        "author": {
+          "login": "codeboy2012",
+          "name": "CodeBoy2012"
+        }
+      },
+      {
+        "sha": "969ae3ea8f49da6993a67ad020856dfed6f4012f",
+        "shortSha": "969ae3e",
+        "message": "chore: clean and preserve complete Ani multi-platform repository",
+        "date": "2026-11-26T02:38:00Z",
+        "url": "https://github.com/codeboy2012/AniOS/commit/969ae3ea8f49da6993a67ad020856dfed6f4012f",
+        "author": {
+          "login": "codeboy2012",
+          "name": "CodeBoy2012"
+        }
+      },
+      {
+        "sha": "f754b42a2c9d9b149edbfee9c68e4a4b905a8b65",
+        "shortSha": "f754b42",
+        "message": "SafeArea test_30: assert native hitTest falls through to web in the occlusion strip",
+        "date": "2026-10-09T21:49:38Z",
+        "url": "https://github.com/codeboy2012/AniOS/commit/f754b42a2c9d9b149edbfee9c68e4a4b905a8b65",
+        "author": {
+          "login": "codeboy2012",
+          "name": "codeboy2012"
+        }
+      },
+      {
+        "sha": "f24186f454e88a8c144db164d2650cc0409c4026",
+        "shortSha": "f24186f",
+        "message": "pbxproj: fix LEANScreenTimeDiagnostics.m group membership (LeanIOS -> LeanIOSTests)",
+        "date": "2026-10-09T21:37:01Z",
+        "url": "https://github.com/codeboy2012/AniOS/commit/f24186f454e88a8c144db164d2650cc0409c4026",
+        "author": {
+          "login": "codeboy2012",
+          "name": "codeboy2012"
+        }
+      }
+    ],
+    "last7Days": 3,
+    "last30Days": 3,
+    "last90Days": 59,
+    "weeks": [
+      {
+        "start": "2026-09-07",
+        "label": "Sep 7",
+        "count": 0
+      },
+      {
+        "start": "2026-09-14",
+        "label": "Sep 14",
+        "count": 0
+      },
+      {
+        "start": "2026-09-21",
+        "label": "Sep 21",
+        "count": 0
+      },
+      {
+        "start": "2026-09-28",
+        "label": "Sep 28",
+        "count": 0
+      },
+      {
+        "start": "2026-10-05",
+        "label": "Oct 5",
+        "count": 56
+      },
+      {
+        "start": "2026-10-12",
+        "label": "Oct 12",
+        "count": 0
+      },
+      {
+        "start": "2026-10-19",
+        "label": "Oct 19",
+        "count": 0
+      },
+      {
+        "start": "2026-10-26",
+        "label": "Oct 26",
+        "count": 0
+      },
+      {
+        "start": "2026-11-02",
+        "label": "Nov 2",
+        "count": 0
+      },
+      {
+        "start": "2026-11-09",
+        "label": "Nov 9",
+        "count": 0
+      },
+      {
+        "start": "2026-11-16",
+        "label": "Nov 16",
+        "count": 0
+      },
+      {
+        "start": "2026-11-23",
+        "label": "Nov 23",
+        "count": 3
+      }
+    ],
+    "windowStart": "2026-08-28T19:59:36.000Z",
+    "complete": true
+  },
+  "releases": {
+    "published": 1,
+    "latestStable": {
+      "tag": "v1.2",
+      "name": "Ani 1.2 — iOS, tvOS and Android",
+      "channel": "stable",
+      "prerelease": false,
+      "publishedAt": "2026-11-26T02:54:12Z",
+      "url": "https://github.com/codeboy2012/AniOS/releases/tag/v1.2",
+      "totalDownloads": 3,
+      "assets": [
+        {
+          "name": "Ani-1.2-android-release-unsigned.apk",
+          "size": 1410442,
+          "downloads": 1,
+          "platform": "android",
+          "product": "legacy"
+        },
+        {
+          "name": "Ani-1.2-ios-unsigned.ipa",
+          "size": 19274809,
+          "downloads": 1,
+          "platform": "ios",
+          "product": "legacy"
+        },
+        {
+          "name": "AniTV-1.2-tvos-unsigned.xcarchive.zip",
+          "size": 625585,
+          "downloads": 1,
+          "platform": "tvos",
+          "product": "legacy"
+        }
+      ]
+    },
+    "latestPrerelease": null,
+    "averageDaysBetween": null,
+    "frequencyNote": "Fewer than two published releases; an average interval would be misleading.",
+    "items": [
+      {
+        "tag": "v1.2",
+        "name": "Ani 1.2 — iOS, tvOS and Android",
+        "channel": "stable",
+        "prerelease": false,
+        "publishedAt": "2026-11-26T02:54:12Z",
+        "url": "https://github.com/codeboy2012/AniOS/releases/tag/v1.2",
+        "totalDownloads": 3,
+        "assets": [
+          {
+            "name": "Ani-1.2-android-release-unsigned.apk",
+            "size": 1410442,
+            "downloads": 1,
+            "platform": "android",
+            "product": "legacy"
+          },
+          {
+            "name": "Ani-1.2-ios-unsigned.ipa",
+            "size": 19274809,
+            "downloads": 1,
+            "platform": "ios",
+            "product": "legacy"
+          },
+          {
+            "name": "AniTV-1.2-tvos-unsigned.xcarchive.zip",
+            "size": 625585,
+            "downloads": 1,
+            "platform": "tvos",
+            "product": "legacy"
+          }
+        ]
+      }
+    ],
+    "complete": true
+  },
+  "downloads": {
+    "total": 3,
+    "stable": 3,
+    "prerelease": 0,
+    "byProduct": {
+      "anios": {
+        "total": 0,
+        "ios": 0,
+        "macos": 0,
+        "android": 0,
+        "tvos": 0,
+        "other": 0
+      },
+      "legacy": {
+        "total": 3,
+        "ios": 1,
+        "macos": 0,
+        "android": 1,
+        "tvos": 1,
+        "other": 0
+      },
+      "other": {
+        "total": 0,
+        "ios": 0,
+        "macos": 0,
+        "android": 0,
+        "tvos": 0,
+        "other": 0
+      }
+    },
+    "byPlatform": {
+      "ios": 1,
+      "macos": 0,
+      "android": 1,
+      "tvos": 1,
+      "other": 0
+    },
+    "aniosAvailable": false,
+    "note": "GitHub release asset download_count values are cumulative download events, not unique users or verified installations. Legacy v1.2 assets are included in the total and labelled separately from AniOS 2.x.",
+    "aniosTotal": 0,
+    "legacyTotal": 3,
+    "otherTotal": 0
+  },
+  "quality": {
+    "issuesComplete": true,
+    "pullRequestsComplete": true,
+    "contributorsComplete": true,
+    "commitsComplete": true,
+    "releasesComplete": true
+  }
+}

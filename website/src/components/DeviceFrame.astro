@@ -1,0 +1,75 @@
+---
+interface Props {
+  src: string;
+  alt: string;
+  width?: number;
+  height?: number;
+  kind?: "phone" | "tablet";
+  class?: string;
+  eager?: boolean;
+}
+const { src, alt, width, height, kind = "phone", class: className, eager = false } = Astro.props;
+---
+
+<figure class:list={["device", `device--${kind}`, className]}>
+  <div class="device__screen">
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      fetchpriority={eager ? "high" : "auto"}
+    />
+  </div>
+  <span class="device__notch" aria-hidden="true"></span>
+</figure>
+
+<style>
+  .device {
+    position: relative;
+    margin: 0;
+    padding: 9px;
+    border-radius: 44px;
+    background: linear-gradient(160deg, #2a2e37, #0b0c10 45%, #1b1f27);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  }
+
+  .device--tablet {
+    border-radius: 30px;
+    padding: 10px;
+  }
+
+  .device__screen {
+    overflow: hidden;
+    border-radius: 36px;
+    background: #08090c;
+  }
+
+  .device--tablet .device__screen {
+    border-radius: 22px;
+  }
+
+  .device img {
+    width: 100%;
+    height: auto;
+  }
+
+  .device__notch {
+    position: absolute;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 28%;
+    height: 20px;
+    border-radius: 999px;
+    background: #050608;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+
+  .device--tablet .device__notch {
+    display: none;
+  }
+</style>

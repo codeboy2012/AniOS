@@ -1,0 +1,200 @@
+name: Release - Stable channel
+
+# Publishes the stable channel from a stable GitHub release. The pre-release
+# entry and its IPA are downloaded from the newest pre-release and carried into
+# the same deployment, because a new Pages deployment replaces the old files.
+# Nothing is deployed unless both current manifests, both IPAs and the site pass
+# validation.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Stable release tag to publish (for example v2.0)"
+        required: true
+        type: string
+      deploy:
+        description: "Deploy to GitHub Pages (leave off for a build-only test)"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: anios-website
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  build:
+    name: Publish stable channel
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    runs-on: macos-14
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      pages: write
+      id-token: write
+
+    steps:
+      - name: Check out the release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install website dependencies
+        working-directory: website
+        run: npm ci --no-audit --no-fund
+
+      - name: Refresh GitHub statistics cache
+        working-directory: website
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/update-github-stats.mjs --cached-ok
+
+      - name: Resolve stable release tag
+        id: release
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$TAG" | grep -Eq '^v?[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::Tag '$TAG' is not a stable version tag (expected v2.0 or 2.0)"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Download the stable release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stable-assets"
+          gh release download "$TAG" --pattern '*.ipa' --dir "$RUNNER_TEMP/stable-assets"
+          gh release download "$TAG" --pattern '*.dmg' --dir "$RUNNER_TEMP/stable-assets" || true
+          ipas=$(find "$RUNNER_TEMP/stable-assets" -maxdepth 1 -name '*.ipa' | wc -l | tr -d ' ')
+          if [ "$ipas" != "1" ]; then
+            echo "::error::Expected exactly one .ipa asset on $TAG, found $ipas"
+            exit 1
+          fi
+          find "$RUNNER_TEMP/stable-assets" -maxdepth 1 -type f -print
+
+      - name: Download the current pre-release IPA
+        id: beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/beta-assets"
+          BETA_TAG=$(gh release list --limit 100 --exclude-drafts \
+            --json tagName,isPrerelease \
+            --jq '[.[] | select(.isPrerelease)][0].tagName // empty')
+          if [ -z "$BETA_TAG" ]; then
+            echo "beta_tag=" >> "$GITHUB_OUTPUT"
+            echo "::warning::No pre-release exists yet; the beta entry will only publish if the checked-in release data has none."
+            exit 0
+          fi
+          gh release download "$BETA_TAG" --pattern '*.ipa' --dir "$RUNNER_TEMP/beta-assets"
+          ipas=$(find "$RUNNER_TEMP/beta-assets" -maxdepth 1 -name '*.ipa' | wc -l | tr -d ' ')
+          if [ "$ipas" != "1" ]; then
+            echo "::error::Expected exactly one .ipa asset on pre-release $BETA_TAG, found $ipas"
+            exit 1
+          fi
+          echo "beta_tag=$BETA_TAG" >> "$GITHUB_OUTPUT"
+          find "$RUNNER_TEMP/beta-assets" -maxdepth 1 -type f -print
+
+      - name: Collect stable release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.md" || : > "$RUNNER_TEMP/notes.md"
+
+      - name: Generate and validate both channels
+        working-directory: website
+        env:
+          CHANNEL: stable
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+          VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_DATE: ${{ github.event.release.published_at || '' }}
+          RELEASE_NOTES_FILE: ${{ runner.temp }}/notes.md
+        run: |
+          set -euo pipefail
+          ipa=$(find "$RUNNER_TEMP/stable-assets" -maxdepth 1 -name '*.ipa' | head -1)
+          dmg=$(find "$RUNNER_TEMP/stable-assets" -maxdepth 1 -name '*.dmg' | head -1 || true)
+          IPA_PATH="$ipa" DMG_PATH="$dmg" ARTIFACTS_DIR="$RUNNER_TEMP/beta-assets" \
+            node scripts/generate-source.mjs
+          node scripts/validate-source.mjs
+
+      - name: Assert channel isolation
+        working-directory: website
+        env:
+          EXPECTED_STABLE: ${{ steps.release.outputs.version }}
+          BETA_TAG: ${{ steps.beta.outputs.beta_tag }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const alt = JSON.parse(fs.readFileSync("public/apps.json", "utf8"));
+          const data = JSON.parse(fs.readFileSync("src/data/releases.json", "utf8"));
+          const apps = Object.fromEntries(alt.apps.map((app) => [app.bundleIdentifier, app]));
+          const stable = apps["com.anipm.anios"];
+          const beta = apps["com.anipm.anios.beta"];
+          if (!stable) throw new Error("stable app entry is missing");
+          if (stable.versions[0].version !== process.env.EXPECTED_STABLE) {
+            throw new Error(`stable entry is ${stable.versions[0].version}, expected ${process.env.EXPECTED_STABLE}`);
+          }
+          if (data.channels.stable.version !== process.env.EXPECTED_STABLE) {
+            throw new Error("stable channel summary was not updated");
+          }
+          if (process.env.BETA_TAG) {
+            if (!beta) throw new Error("pre-release entry disappeared during a stable update");
+            if (beta.bundleIdentifier !== "com.anipm.anios.beta") throw new Error("beta bundle changed");
+            if (data.channels.beta?.bundleId !== "com.anipm.anios.beta") throw new Error("beta release data changed");
+          } else if (beta) {
+            throw new Error("checked-in beta entry exists but no pre-release IPA was downloaded");
+          }
+          if (!fs.existsSync(`public/downloads/${beta?.versions[0]?.downloadURL.split("/").pop() ?? "missing"}`)) {
+            if (beta) throw new Error("beta IPA is not present in the deployment");
+          }
+          console.log(`Stable ${stable.versions[0].version}; beta ${beta ? beta.versions[0].version : "not published"}`);
+          NODE
+
+      - name: Build the static site
+        working-directory: website
+        env:
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+        run: npm run build
+
+      - name: Check internal links
+        working-directory: website
+        run: node scripts/check-links.mjs
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        if: github.event_name == 'release' || inputs.deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,28 @@
+{
+  "name": "anios-website",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "Official website for AniOS, the native Ani.pm client.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "source": "node scripts/generate-source.mjs",
+    "validate:source": "node scripts/validate-source.mjs",
+    "stats": "node scripts/update-github-stats.mjs",
+    "test:stats": "node --test scripts/lib/github-stats.test.mjs",
+    "links": "node scripts/check-links.mjs",
+    "verify": "npm run validate:source && npm run test:stats && npm run build && npm run links"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.6.0",
+    "astro": "^5.16.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "ajv": "^8.17.1",
+    "typescript": "^5.9.3"
+  }
+}

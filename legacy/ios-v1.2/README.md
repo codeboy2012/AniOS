@@ -1,4 +1,15 @@
-# Ani iOS wrapper
+# Ani iOS wrapper (legacy v1.2)
+
+This is the archived v1.2 iOS wrapper, preserved at `legacy/ios-v1.2/`. It is
+not part of AniOS 2.x and is not actively maintained.
+
+## Legacy release screenshots
+
+- [iPhone, offline error screen, light](../../docs/assets/screenshots/v1.2/iphone-offline-light.png)
+- [iPhone, offline error screen, dark](../../docs/assets/screenshots/v1.2/iphone-offline-dark.png)
+- [iPhone, iOS 26.3](../../docs/assets/screenshots/v1.1/iphone-ios-26.3.png)
+- [iPad, iPadOS 26.3](../../docs/assets/screenshots/v1.1/ipad-ipados-26.3.png)
+- [Apple TV companion, tvOS 26.2](../../docs/assets/screenshots/v1.1/apple-tv-tvos-26.2.png)
 
 A SwiftUI app with a full-screen WKWebView for Ani. The site content extends behind the transparent system status area, including the Dynamic Island safe area on supported iPhones. The app uses the site's icon for its Home Screen icon and includes the matching favicon files for the site's active domains.
 
@@ -113,7 +124,7 @@ On iOS 15–18 a `WKWebView` contributes no web-domain activity at all, because 
 
 Ani keeps the default persistent store, so logins, cookies and local storage survive relaunches, and it does **not** adopt a non-persistent store, delete Screen Time data, or use private WebKit APIs. Apple provides no public API, entitlement or Info.plist key that makes embedded browsing be counted as app time instead of website time; App-Bound Domains, the data store, and custom networking do not change attribution. Switching stores would remove the website entry only by suppressing it, at the cost of the user's session.
 
-The full research, sources and rejected options are in [`docs/SCREEN-TIME-ATTRIBUTION.md`](docs/SCREEN-TIME-ATTRIBUTION.md).
+The full research, sources and rejected options are in [`docs/platform-support/SCREEN-TIME-ATTRIBUTION.md`](../../docs/platform-support/SCREEN-TIME-ATTRIBUTION.md).
 
 Web content restrictions cannot be read without the Family Controls entitlement, so the app only offers the restriction explanation when iOS returns a policy error, and says "may" everywhere else.
 
@@ -128,10 +139,11 @@ The app accepts these launch arguments (read from `NSArgumentDomain`, so a norma
 | `-AniSimulateFailure nowifi\|cellular\|offline\|network\|screentime\|tls\|server\|denied\|notfound\|moved\|appbound\|unknown` | Show that explanation directly. |
 | `-AniSimulateNetwork nowifi\|cellular\|offline\|wifi\|slow` | Replace the `NWPathMonitor` snapshot. |
 
-`tools/local-test-server.py` serves 200/403/404/429/451/500/503 responses, a 302 redirect that ends in 200, a slow page, and a page with three checks: whether the `acscdn.com` ad script was blocked, whether the app's injected page script ran (it neutralises a `#dontfoid` tap trap), and whether the third-party player host `embed.settlar.io` loads in an iframe. Loopback pages still load, because WebKit itself treats local addresses as app-bound; the app does not add them to `WKAppBoundDomains`.
+`local-test-server.py` serves 200/403/404/429/451/500/503 responses, a 302 redirect that ends in 200, a slow page, and a page with three checks: whether the `acscdn.com` ad script was blocked, whether the app's injected page script ran (it neutralises a `#dontfoid` tap trap), and whether the third-party player host `embed.settlar.io` loads in an iframe. Loopback pages still load, because WebKit itself treats local addresses as app-bound; the app does not add them to `WKAppBoundDomains`.
 
 ```sh
-python3 tools/local-test-server.py 8765
+cd legacy/ios-v1.2
+python3 local-test-server.py 8765
 xcrun simctl launch <udid> com.anipm.app -AniStartURL http://127.0.0.1:8765/403
 xcrun simctl launch <udid> com.anipm.app -AniStartURL https://example.com/    # → "Ani stays inside its own sites"
 ```
@@ -142,4 +154,4 @@ The app-bound restriction itself is visible two ways: an outside start URL shows
 
 ## Build and install
 
-Open `AniApp.xcodeproj` in Xcode. For an iPhone, set a unique Bundle Identifier and select your signing team under **Signing & Capabilities**, then choose the connected iPhone and press **Run**. The included `.ipa` is unsigned and needs signing for the target device before iOS will install it.
+Open `legacy/ios-v1.2/AniApp.xcodeproj` in Xcode. For an iPhone, set a unique Bundle Identifier and select your signing team under **Signing & Capabilities**, then choose the connected iPhone and press **Run**. The included `.ipa` is unsigned and needs signing for the target device before iOS will install it.

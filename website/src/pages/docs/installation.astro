@@ -1,0 +1,218 @@
+---
+import DocShell from "../../components/DocShell.astro";
+import CopyRow from "../../components/CopyRow.astro";
+import { url } from "../../data/site";
+import { beta, stable } from "../../data/releases";
+
+if (!stable || !beta) throw new Error("Both release channels must exist before building the installation guide");
+const latest = stable;
+const ipa = latest.ipa;
+const ipaURL = ipa.downloadURL || url(`/downloads/${ipa.name}`);
+const sourceURL = url("/apps.json");
+const sideStoreURL = url("/apps-sidestore.json");
+const altstore = `altstore://source?url=${encodeURIComponent(sourceURL)}`;
+const sidestore = `sidestore://source?url=${encodeURIComponent(sideStoreURL)}`;
+const liveInstall = `livecontainer://install?url=${encodeURIComponent(ipaURL)}`;
+const liveSource = `livecontainer://source?url=${encodeURIComponent(sourceURL)}`;
+---
+
+<DocShell
+  title="Installation"
+  description="Install AniOS on iPhone, iPad or Mac: AltStore and SideStore source setup, LiveContainer import, manual IPA signing, verification and macOS first launch."
+  path="/docs/installation/"
+  heading="Installation"
+  lede="AniOS is distributed as an unsigned IPA. Pick one sideloader, add the source or import the file, and let that tool sign it with your Apple ID. There is no direct-install path."
+  meta={`Stable ${latest.version} (${latest.build}) · Pre-Release ${beta.version} (${beta.build}) · iOS ${latest.minOS}+`}
+>
+  <div class="note">
+    <strong>Before you start.</strong> You need a compatible sideloading tool and an Apple ID. A free
+    Apple ID signs for seven days and allows three sideloaded apps; a paid developer account signs
+    for a year. This website never sees your Apple ID and cannot sign anything for you.
+  </div>
+
+  <div class="method-nav">
+    <a href="#channel">Choose a channel</a>
+    <a href="#altstore">AltStore</a>
+    <a href="#sidestore">SideStore</a>
+    <a href="#livecontainer">LiveContainer</a>
+    <a href="#manual">Manual signing</a>
+    <a href="#macos">macOS</a>
+    <a href="#updates">Updates</a>
+  </div>
+
+  <h2 id="channel">Choose a channel</h2>
+  <p>
+    The source contains two separate apps. <strong>AniOS</strong> is the stable, recommended channel;
+    <strong>AniOS Pre-Release</strong> is the beta channel. Installing one does not install the
+    other, and they can coexist because they use different bundle identifiers.
+  </p>
+  <ul>
+    <li><strong>AniOS Stable</strong> — <code>{stable.bundleId}</code>, {stable.version} ({stable.build}). Only verified stable releases.</li>
+    <li><strong>AniOS Pre-Release</strong> — <code>{beta.bundleId}</code>, {beta.version} ({beta.build}). Beta and development builds; may be unstable.</li>
+  </ul>
+  <p class="small">
+    Pick by name in the source. For the full comparison, switching and coexistence notes, read
+    <a href="/docs/channels/">Stable and Pre-Release</a>.
+  </p>
+
+  <h2 id="altstore">AltStore</h2>
+  <p>
+    AltStore Classic 2.0+ and current AltStore 2.x builds support AltSources. The AniOS source is a
+    single JSON document containing two apps, each with its own icon, screenshots, description and
+    newest IPA. Add it once and both channels are available.
+  </p>
+  <ol>
+    <li>Install AltStore and sign in with your Apple ID in <strong>Settings</strong>, so AltStore can sign apps.</li>
+    <li>Add the AniOS source, either with the button below (opens <code>altstore://source</code>) or by pasting the URL into <strong>Sources → +</strong>.</li>
+    <li>Open <strong>Sources → AniOS</strong> and tap <strong>Install</strong> next to <strong>AniOS</strong> (stable) or <strong>AniOS Pre-Release</strong> (beta).</li>
+    <li>If iOS asks, trust the developer certificate under <strong>Settings → General → VPN &amp; Device Management</strong>.</li>
+  </ol>
+  <div class="btn-row">
+    <a class="btn btn--primary" href={altstore}>Add AniOS to AltStore</a>
+    <a class="btn btn--ghost" href={ipaURL} download={ipa.name}>Download IPA instead</a>
+  </div>
+  <p class="small method-note">
+    Older AltStore Classic builds may not register <code>altstore://</code>; AltStore 2.2 also
+    accepts <code>altstore-classic://source?url=…</code>. Copying the source URL always works.
+  </p>
+  <CopyRow value={sourceURL} label="Copy source" />
+
+  <h3>AltStore troubleshooting</h3>
+  <ul>
+    <li><strong>Button does nothing:</strong> the page is open in an in-app browser, or AltStore is not installed. Open it in Safari on the device.</li>
+    <li><strong>Source fails to load:</strong> open the source URL directly in Safari. It must return JSON, not an HTML error page.</li>
+    <li><strong>“Maximum number of apps”:</strong> remove one sideloaded app. Free Apple IDs allow three.</li>
+    <li><strong>Signing fails:</strong> re-check the Apple ID in AltStore; an expired session cannot sign.</li>
+    <li><strong>No update appears:</strong> refresh the source manually. iOS controls when AltStore can run in the background.</li>
+  </ul>
+
+  <h2 id="sidestore">SideStore</h2>
+  <p>
+    SideStore consumes AltSources, but publishes a strict schema: required fields only, no extra
+    keys. AniOS publishes a dedicated SideStore manifest that is validated against that schema, so
+    use the SideStore link rather than the AltStore one.
+  </p>
+  <ol>
+    <li>Install SideStore and complete its pairing-file and WireGuard setup. Those steps are SideStore’s, not AniOS’s.</li>
+    <li>Add the AniOS source with the button below, or paste the SideStore URL into <strong>Sources</strong>.</li>
+    <li>Open <strong>Sources → AniOS</strong>, choose <strong>AniOS</strong> or <strong>AniOS Pre-Release</strong>, then install. SideStore signs with your Apple ID.</li>
+    <li>Keep SideStore’s background refresh enabled so it can renew the 7-day certificate.</li>
+  </ol>
+  <div class="btn-row">
+    <a class="btn btn--primary" href={sidestore}>Add AniOS to SideStore</a>
+    <a class="btn btn--ghost" href={ipaURL} download={ipa.name}>Download IPA</a>
+  </div>
+  <CopyRow value={sideStoreURL} label="Copy source" />
+
+  <h3>SideStore troubleshooting</h3>
+  <ul>
+    <li><strong>Source rejected:</strong> confirm you used <code>/apps-sidestore.json</code>, not <code>/apps.json</code>.</li>
+    <li><strong>Pairing or VPN errors:</strong> these happen before AniOS and must be fixed in SideStore. Re-run pairing and confirm the tunnel is active.</li>
+    <li><strong>App limit reached:</strong> free Apple IDs allow three sideloaded apps.</li>
+    <li><strong>Certificate expired:</strong> open SideStore and refresh; an expired app will not launch until it is re-signed.</li>
+  </ul>
+
+  <h2 id="livecontainer">LiveContainer</h2>
+  <p>
+    LiveContainer runs apps inside its own container and does not sign them itself. It must first be
+    installed through AltStore or SideStore. LiveContainer supports importing an IPA, and it reads
+    AltStore-style sources; there is no separate LiveContainer source format.
+  </p>
+  <ol>
+    <li>Install LiveContainer through AltStore or SideStore.</li>
+    <li>Either tap <strong>Install IPA in LiveContainer</strong> to pass the download URL to the app, or save the IPA and import it with the <strong>+</strong> button or the share sheet.</li>
+    <li>Or add the AniOS source URL from LiveContainer’s <strong>Sources</strong> tab and choose either channel.</li>
+    <li>Launch AniOS inside LiveContainer. If it crashes, install through AltStore or SideStore instead.</li>
+  </ol>
+  <div class="btn-row">
+    <a class="btn btn--primary" href={liveInstall}>Install IPA in LiveContainer</a>
+    <a class="btn btn--ghost" href={liveSource}>Add source to LiveContainer</a>
+  </div>
+  <p class="small method-note">
+    LiveContainer signs the container itself, not each guest app, so certificate limits can differ
+    from AltStore. Compatibility is app-specific and not guaranteed by a valid IPA.
+  </p>
+
+  <h2 id="manual">Manual signing</h2>
+  <p>
+    Any tool that accepts an unsigned IPA can sign AniOS: Sideloadly, Xcode, TrollStore on supported
+    iOS versions, or a custom workflow. Download the IPA and verify its hash first.
+  </p>
+  <div class="btn-row">
+    <a class="btn btn--primary" href={ipaURL} download={ipa.name}>Download {ipa.name}</a>
+  </div>
+  <p class="small">SHA-256</p>
+  <CopyRow value={ipa.sha256} label="Copy hash" />
+  <pre><code>shasum -a 256 {ipa.name}
+# expected
+{ipa.sha256}</code></pre>
+  <p>
+    iOS refuses an unsigned IPA from Safari. If a tool reports a signature or provisioning error,
+    the problem is the certificate or the tool’s device registration, not the download.
+  </p>
+
+  <h2 id="macos">macOS</h2>
+  <p>
+    The Mac build is a universal DMG, ad-hoc signed but not notarised. Download it from
+    <a href="/download/#macos">the download page</a>.
+  </p>
+  <ol>
+    <li>Open the DMG and drag <strong>Ani</strong> to Applications.</li>
+    <li>On first launch, macOS blocks the app. Open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>, or right-click the app and choose <strong>Open</strong>.</li>
+    <li>Do not disable Gatekeeper globally. The per-app approval is enough.</li>
+  </ol>
+
+  <h2 id="updates">Updating AniOS</h2>
+  <p>
+    Adding a source does not push updates. When the sideloader refreshes its sources, it can see that
+    a newer version exists; installing it is still a user action, and iOS decides when the app may
+    run in the background.
+  </p>
+  <ul>
+    <li><strong>AltStore:</strong> refresh sources, then install the new version over the same app. Stable updates use the AniOS entry; beta updates use AniOS Pre-Release.</li>
+    <li><strong>SideStore:</strong> refresh sources, update the channel you installed, and keep the certificate current.</li>
+    <li><strong>LiveContainer:</strong> refresh the source or import the new IPA over the same app.</li>
+    <li><strong>Manual:</strong> download the new IPA for that channel and re-sign it.</li>
+    <li><strong>Channels never cross:</strong> a stable update cannot replace AniOS Pre-Release, and a beta update cannot replace AniOS Stable.</li>
+  </ul>
+  <div class="note note--warn">
+    <strong>No silent updates.</strong> This website cannot install, replace or update an app on your
+    device. It only publishes metadata and files. Deleting one channel removes only that app’s local
+    data; the other channel is unaffected.
+  </div>
+</DocShell>
+
+<style>
+  .method-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 26px 0 8px;
+  }
+
+  .method-nav a {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--hairline);
+    font-size: 0.8rem;
+    text-decoration: none;
+    color: var(--ink-soft);
+  }
+
+  .method-nav a:hover {
+    color: var(--ink);
+    border-color: var(--ink-faint);
+  }
+
+  .method-note {
+    margin-top: 12px;
+  }
+
+  .btn-row {
+    margin: 16px 0;
+  }
+
+  .prose h3 {
+    font-size: 1.05rem;
+  }
+</style>

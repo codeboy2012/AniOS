@@ -5,7 +5,7 @@ Error handling must not depend on Ani actually being down, so the app accepts a
 debug launch URL (`-AniStartURL`) and this server provides the responses to test.
 
 Usage:
-    python3 tools/local-test-server.py 8765
+    python3 local-test-server.py 8765
 
     # HTTP status handling
     xcrun simctl launch <udid> com.anipm.app -AniStartURL http://127.0.0.1:8765/403

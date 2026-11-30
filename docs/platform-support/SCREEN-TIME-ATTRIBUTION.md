@@ -217,7 +217,7 @@ tool), **incompatible** (replacing the browser engine), or **circumvention**
   user out on every launch and works by suppressing Screen Time data.
 - Do not delete Screen Time website data or use WebKit SPI.
 - Document the limitation where users and maintainers will look (this file and
-  `ANI-WRAPPER-README.md`).
+  `legacy/ios-v1.2/README.md`).
 
 `AniWebView.makeConfiguration()` carries a comment explaining the store choice,
 so a future "fix" does not silently replace it.

@@ -1,0 +1,109 @@
+name: Bug report
+description: Report a reproducible problem in AniOS or the website
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include Apple ID credentials, certificates, cookies or private
+        data. Security vulnerabilities must follow SECURITY.md instead of this
+        public form.
+
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Channel
+      description: Which app were you using?
+      options:
+        - Stable
+        - Pre-Release
+        - Website
+        - Build from source
+        - Legacy v1.2 project
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version and build
+      description: For example 2.0 (2), or the commit SHA for a source build.
+      placeholder: "2.0 (2)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - iPhone
+        - iPad
+        - Mac
+        - Apple TV (legacy)
+        - Android (legacy)
+        - Website
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: OS version
+      description: For example iOS 26.3, macOS 14.6, Android 15, tvOS 26.2.
+      placeholder: "iOS 26.3"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device or simulator
+      description: Hardware and, for a sideload, the tool and version used.
+      placeholder: "iPhone 17 Pro simulator; Xcode 26.2"
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from launch and list one action per line.
+      placeholder: |
+        1. Open Home
+        2. Select ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots or screen recording
+      description: Remove personal data and third-party artwork where possible.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I am not reporting a security vulnerability here.
+          required: true
+        - label: I included the exact channel, version and build.
+          required: true

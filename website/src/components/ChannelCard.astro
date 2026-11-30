@@ -1,0 +1,279 @@
+---
+import CopyRow from "./CopyRow.astro";
+import type { Release } from "../data/releases";
+import { channelDescription, channelName } from "../data/releases";
+import { url } from "../data/site";
+
+interface Props {
+  release: Release;
+  recommended?: boolean;
+}
+
+const { release, recommended = false } = Astro.props;
+const beta = release.channel === "beta";
+const sourceURL = url("/apps.json");
+const sideStoreURL = url("/apps-sidestore.json");
+const altstore = `altstore://source?url=${encodeURIComponent(sourceURL)}`;
+const sidestore = `sidestore://source?url=${encodeURIComponent(sideStoreURL)}`;
+const liveSource = `livecontainer://source?url=${encodeURIComponent(sourceURL)}`;
+const liveInstall = `livecontainer://install?url=${encodeURIComponent(release.ipa.downloadURL)}`;
+const sizeMiB = (release.ipa.size / 1_048_576).toFixed(2);
+const anchor = `v${release.version}-${release.channel}`;
+---
+
+<article class:list={["channel", { "channel--beta": beta }]} id={release.channel}>
+  <header class="channel__head">
+    <div class="channel__badges">
+      {
+        recommended ? (
+          <span class="tag tag--live"><span class="dot"></span>Recommended</span>
+        ) : (
+          <span class="tag channel__beta-tag">Beta · may be unstable</span>
+        )
+      }
+      <span class="tag">{release.channelLabel}</span>
+    </div>
+    <h2>{channelName(release.channel)}</h2>
+    <p class="channel__version mono">
+      {release.version} ({release.build}) · {release.date}
+    </p>
+    <p class="lede channel__lede">{channelDescription(release.channel)}</p>
+  </header>
+
+  {
+    beta && (
+      <div class="channel__warning" role="note">
+        <strong>Testing channel.</strong> This build may contain bugs, incomplete features or
+        regressions. It installs as <span class="mono">AniOS Beta</span> with its own bundle
+        identifier, so it does not replace AniOS Stable or share its data. Do not use it as your
+        only install.
+      </div>
+    )
+  }
+
+  <div class="channel__facts">
+    <div><span>Version</span><strong>{release.version}</strong></div>
+    <div><span>Build</span><strong>{release.build}</strong></div>
+    <div><span>Released</span><strong>{release.date}</strong></div>
+    <div><span>Minimum iOS</span><strong>iOS {release.minOS}+</strong></div>
+    <div><span>Bundle ID</span><strong class="mono">{release.bundleId}</strong></div>
+    <div><span>Build status</span><strong class="channel__status">{release.status}</strong></div>
+    <div><span>Size</span><strong>{release.ipa.size.toLocaleString("en-US")} bytes</strong></div>
+    <div><span>Signature</span><strong>Unsigned</strong></div>
+  </div>
+
+  <div class="channel__notes">
+    <h3>{beta ? "Development changelog" : "Release notes"}</h3>
+    <ul>
+      {release.notes.map((note) => <li>{note}</li>)}
+    </ul>
+    <a class="channel__more" href={`/releases/#${anchor}`}>
+      Full {release.channelLabel.toLowerCase()} release details →
+    </a>
+  </div>
+
+  <div class="channel__actions">
+    <a class="btn btn--primary" href={release.ipa.downloadURL} download={release.ipa.name}>
+      Download IPA · {sizeMiB} MiB
+    </a>
+    <a class="btn btn--ghost" href={altstore}>Add to AltStore</a>
+    <a class="btn btn--ghost" href={sidestore}>Add to SideStore</a>
+    <a class="btn btn--ghost" href={liveInstall}>LiveContainer</a>
+    <a class="btn btn--ghost" href={`/releases/#${anchor}`}>Release notes</a>
+  </div>
+
+  <div class="channel__checksum">
+    <p class="small">SHA-256</p>
+    <CopyRow value={release.ipa.sha256} label="Copy hash" />
+    <p class="small">IPA URL</p>
+    <CopyRow value={release.ipa.downloadURL} label="Copy URL" />
+  </div>
+
+  <details class="channel__details">
+    <summary>LiveContainer import steps{beta ? " (beta)" : ""}</summary>
+    <ol>
+      <li>Install a signed LiveContainer through AltStore or SideStore first; LiveContainer does not sign itself.</li>
+      <li>Tap <strong>LiveContainer</strong> above to pass this exact IPA URL to the app, or save the IPA and import it with <strong>+</strong> or the share sheet.</li>
+      <li>To use the source instead, add <span class="mono">{sourceURL}</span> and choose <strong>{channelName(release.channel)}</strong> in the list.</li>
+      <li>LiveContainer compatibility is app-specific. If this build misbehaves inside the container, use AltStore or SideStore.</li>
+    </ol>
+    <a class="small" href={liveSource}>Add the source to LiveContainer →</a>
+  </details>
+</article>
+
+<style>
+  .channel {
+    display: grid;
+    gap: 22px;
+    padding: clamp(22px, 3.2vw, 38px);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--surface-solid);
+    box-shadow: var(--shadow-soft);
+    border-top: 3px solid var(--yuzu);
+  }
+
+  .channel--beta {
+    border-top-color: var(--amber, #ffb15b);
+  }
+
+  .channel__badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .channel h2 {
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    margin-bottom: 4px;
+  }
+
+  .channel__version {
+    margin: 0;
+    color: var(--ink-faint);
+    font-size: 0.78rem;
+  }
+
+  .channel__lede {
+    margin: 12px 0 0;
+    max-width: 58ch;
+    font-size: 0.95rem;
+  }
+
+  .channel__beta-tag {
+    border-color: color-mix(in srgb, #ffb15b 55%, var(--hairline));
+    color: color-mix(in srgb, #a25a00 70%, var(--ink));
+    background: color-mix(in srgb, #ffb15b 14%, transparent);
+  }
+
+  .channel__warning {
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, #ffb15b 45%, var(--hairline));
+    background: color-mix(in srgb, #ffb15b 10%, transparent);
+    color: var(--ink-soft);
+    font-size: 0.86rem;
+    line-height: 1.6;
+  }
+
+  .channel__warning strong {
+    color: var(--ink);
+  }
+
+  .channel__facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 20px;
+    padding: 18px 0;
+    border-block: 1px solid var(--hairline);
+  }
+
+  .channel__facts div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .channel__facts span {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .channel__facts strong {
+    font-size: 0.82rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .channel__facts .mono {
+    font-size: 0.7rem;
+  }
+
+  .channel__status {
+    text-transform: capitalize;
+  }
+
+  .channel__notes h3 {
+    font-size: 1rem;
+    margin-bottom: 10px;
+  }
+
+  .channel__notes ul {
+    margin: 0 0 10px;
+    padding-left: 1.1em;
+    color: var(--ink-soft);
+    font-size: 0.88rem;
+    line-height: 1.65;
+  }
+
+  .channel__notes li {
+    margin-bottom: 5px;
+  }
+
+  .channel__notes li::marker {
+    color: var(--yuzu);
+  }
+
+  .channel--beta .channel__notes li::marker {
+    color: #ffb15b;
+  }
+
+  .channel__more {
+    font-size: 0.82rem;
+    font-weight: 650;
+    color: var(--ink-soft);
+  }
+
+  .channel__actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .channel__checksum {
+    display: grid;
+    gap: 6px;
+    padding-top: 4px;
+  }
+
+  .channel__checksum p {
+    margin: 2px 0 0;
+  }
+
+  .channel__details {
+    border-top: 1px solid var(--hairline);
+    padding-top: 14px;
+  }
+
+  .channel__details summary {
+    cursor: pointer;
+    font-size: 0.86rem;
+    font-weight: 650;
+    color: var(--ink-soft);
+  }
+
+  .channel__details ol {
+    margin: 12px 0;
+    padding-left: 1.2em;
+    color: var(--ink-soft);
+    font-size: 0.86rem;
+    line-height: 1.65;
+  }
+
+  .channel__details li {
+    margin-bottom: 6px;
+  }
+
+  .channel__details .mono {
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 720px) {
+    .channel__facts {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

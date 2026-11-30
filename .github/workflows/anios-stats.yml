@@ -1,0 +1,107 @@
+name: Refresh GitHub statistics
+
+# Refreshes the cached GitHub snapshot and redeploys the static site. Nothing is
+# committed: the normalized JSON lives in the Pages artifact, and the previous
+# stats.json remains the fallback if GitHub is temporarily unavailable.
+#
+# A Pages deployment replaces the whole site. The download files are ignored by
+# Git, so they are restored from the currently published site before validation.
+# A scheduled run does nothing destructive if no site is live yet.
+
+on:
+  schedule:
+    # GitHub's scheduler is best-effort and can be delayed; the target is every
+    # 30 minutes. See website/docs/GITHUB-STATS.md.
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy the refreshed dashboard to GitHub Pages"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: anios-website
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  refresh:
+    name: Refresh and deploy statistics
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      pages: write
+      id-token: write
+
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install website dependencies
+        working-directory: website
+        run: npm ci --no-audit --no-fund
+
+      - name: Refresh the GitHub statistics cache
+        working-directory: website
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/update-github-stats.mjs --cached-ok
+
+      - name: Check for a published site
+        id: published
+        env:
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+        run: |
+          set -euo pipefail
+          if curl --fail --silent --show-error --location --max-time 20 "$SITE_ORIGIN/" > /dev/null; then
+            echo "live=true" >> "$GITHUB_OUTPUT"
+            echo "Published site found at $SITE_ORIGIN"
+          else
+            echo "live=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No published site is reachable at $SITE_ORIGIN. The refresh ran and the cache is valid, but there is nothing safe to redeploy without the current IPAs and DMG."
+          fi
+
+      - name: Restore the current download files
+        if: steps.published.outputs.live == 'true'
+        working-directory: website
+        env:
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+        run: node scripts/fetch-published-downloads.mjs
+
+      - name: Validate, test and build
+        if: steps.published.outputs.live == 'true'
+        working-directory: website
+        env:
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+        run: npm run verify
+
+      - name: Upload Pages artifact
+        if: steps.published.outputs.live == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        if: steps.published.outputs.live == 'true' && (github.event_name == 'schedule' || inputs.deploy)
+        uses: actions/deploy-pages@v4

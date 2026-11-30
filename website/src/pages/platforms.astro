@@ -1,0 +1,191 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHero from "../components/PageHero.astro";
+import { PLATFORMS } from "../data/site";
+
+---
+
+<Base
+  title="Platforms"
+  description="AniOS platform availability: iPhone and iPad via sideloading, macOS via an unsigned DMG, and the status of Apple TV, Android, Apple Watch, Android TV and Wear OS."
+>
+  <PageHero
+    eyebrow="Platforms"
+    title="Available where the app actually exists."
+    lede="This page distinguishes the AniOS app from the repository’s older v1.2 wrappers. A platform appears as available only when there is a build to download, and every status is traced to something in the repository."
+    meta={`${PLATFORMS.filter((p) => p.status === "available").length} available · ${PLATFORMS.length} platforms tracked`}
+  />
+
+  <section class="section section--tight">
+    <div class="wrap">
+      <div class="legend">
+        <span class="tag tag--live"><span class="dot"></span>Available — real download</span>
+        <span class="tag tag--warn">Separate project — not AniOS</span>
+        <span class="tag">In development</span>
+        <span class="tag">Planned</span>
+        <span class="tag">Not supported</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight">
+    <div class="wrap">
+      <div class="platform-cards">
+        {PLATFORMS.map((p) => (
+          <article class:list={["platform-card", `is-${p.status}`]} id={p.id}>
+            <div class="platform-card__top">
+              <h2>{p.name}</h2>
+              <span class:list={["tag", p.status === "available" ? "tag--live" : p.status === "separate" ? "tag--warn" : ""]}>
+                {p.statusLabel}
+              </span>
+            </div>
+            <p class="platform-card__summary">{p.summary}</p>
+            <p class="platform-card__detail">{p.detail}</p>
+            {p.action ? (
+              <a class="btn btn--ghost btn--sm" href={p.action.href}>{p.action.label}</a>
+            ) : (
+              <span class="platform-card__none small">No build published for this platform.</span>
+            )}
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap reading">
+      <h2>How availability is decided</h2>
+      <p>
+        “Available” means a file exists that a user can download today: the unsigned IPA for iOS and
+        iPadOS, and the unsigned universal DMG for macOS. Both are built from the same Xcode project
+        in this repository.
+      </p>
+      <p>
+        “Separate v1.2 project” means the repository contains an older app that is not AniOS. The
+        Apple TV app and the Android APK were built from wrappers around the web experience; they do
+        not share AniOS’s SwiftUI shell, its library or its settings. This site links to them only
+        as historical artifacts and never presents them as the same product.
+      </p>
+      <p>
+        “Planned” and “in development” are deliberately conservative. No watchOS, Android TV or Wear
+        OS target exists in the project. The status reflects intent, not a hidden build.
+      </p>
+
+      <h2>Apple distribution reality</h2>
+      <p>
+        AniOS has no App Store or TestFlight listing. Distributing a build through those channels
+        requires an Apple Developer Program membership, review and — for TestFlight — a live beta.
+        None of that exists, so no button on this site pretends it does.
+      </p>
+      <p>
+        The iOS build is an unsigned <code>.ipa</code>. Sideloading tools sign it with the user’s own
+        Apple ID. That has consequences: a free certificate expires after seven days, a free account
+        can hold only three sideloaded apps, and only one device can use a given certificate at a
+        time. The <a href="/docs/sideloading/">sideloading guide</a> explains the details.
+      </p>
+
+      <h2>macOS specifics</h2>
+      <p>
+        The Mac build is a native target, universal across Apple silicon and Intel. It is ad-hoc
+        signed, not notarised, because notarisation requires a Developer ID certificate. Gatekeeper
+        therefore asks for explicit approval on first launch. The DMG is published next to the IPA
+        and its checksum is listed on the download page when the artifact is present.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .legend {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .platform-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .platform-card {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding: clamp(20px, 2.6vw, 30px);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    background: var(--surface-solid);
+  }
+
+  .platform-card.is-available {
+    border-color: color-mix(in srgb, var(--yuzu) 45%, var(--hairline));
+  }
+
+  .platform-card__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .platform-card h2 {
+    font-size: clamp(1.3rem, 2vw, 1.7rem);
+  }
+
+  .platform-card__summary {
+    margin: 0;
+    font-weight: 600;
+    font-size: 0.94rem;
+  }
+
+  .platform-card__detail {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.86rem;
+    line-height: 1.6;
+  }
+
+  .platform-card .btn {
+    justify-self: start;
+    margin-top: 4px;
+  }
+
+  .platform-card__none {
+    color: var(--ink-faint);
+  }
+
+  .reading {
+    max-width: 820px;
+  }
+
+  .reading h2 {
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    margin: 2em 0 0.7em;
+  }
+
+  .reading h2:first-child {
+    margin-top: 0;
+  }
+
+  .reading p {
+    color: var(--ink-soft);
+    font-size: 0.98rem;
+    line-height: 1.75;
+  }
+
+  .reading code {
+    font-family: var(--mono);
+    font-size: 0.82em;
+    background: var(--code-bg);
+    padding: 2px 5px;
+    border-radius: 5px;
+  }
+
+  @media (max-width: 760px) {
+    .platform-cards {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

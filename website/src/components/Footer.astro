@@ -1,0 +1,142 @@
+---
+import Sparkle from "./Sparkle.astro";
+import { SITE } from "../data/site";
+import { beta, generatedAt, stable } from "../data/releases";
+const year = new Date().getFullYear();
+---
+
+<footer class="footer">
+  <div class="wrap footer__inner">
+    <div class="footer__brand">
+      <a class="footer__logo" href="/">
+        <Sparkle size={18} />
+        <span>AniOS</span>
+      </a>
+      <p class="small">
+        An independent client for Ani.pm. Catalogue, artwork and playback are provided by Ani.pm;
+        this project is not affiliated with it.
+      </p>
+      <p class="mono footer__version">
+        {stable ? `Stable v${stable.version} (${stable.build})` : "no stable release"}
+        {beta ? ` · Beta v${beta.version} (${beta.build})` : ""} · built {generatedAt.slice(0, 10)}
+      </p>
+    </div>
+
+    <nav class="footer__col" aria-label="Product">
+      <h2>Product</h2>
+      <a href="/features/">Features</a>
+      <a href="/platforms/">Platforms</a>
+      <a href="/releases/">Releases</a>
+      <a href="/stats/">Statistics</a>
+      <a href="/changelog/">Changelog</a>
+      <a href="/docs/channels/">Channels</a>
+    </nav>
+
+    <nav class="footer__col" aria-label="Install">
+      <h2>Install</h2>
+      <a href="/download/">Download</a>
+      <a href="/docs/installation/">Installation</a>
+      <a href="/docs/sideloading/">Sideloading</a>
+      <a href="/apps.json">Source manifest</a>
+    </nav>
+
+    <nav class="footer__col" aria-label="Project">
+      <h2>Project</h2>
+      <a href="/docs/">Documentation</a>
+      <a href="/docs/faq/">FAQ</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/about/">About</a>
+      <a href={SITE.repo} rel="noopener">GitHub</a>
+      <a href={SITE.license} rel="noopener">License</a>
+      <a href={SITE.issues} rel="noopener">Support</a>
+    </nav>
+  </div>
+
+  <div class="wrap footer__base">
+    <span class="small">© {year} AniOS · {SITE.developer}</span>
+    <span class="small">Unsigned builds. Your sideloader signs them with your own Apple ID.</span>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    border-top: 1px solid var(--hairline);
+    padding: clamp(40px, 6vw, 72px) 0 28px;
+    background: color-mix(in srgb, var(--surface-solid) 50%, var(--bone));
+  }
+
+  .footer__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+    gap: clamp(24px, 4vw, 56px);
+  }
+
+  @media (max-width: 760px) {
+    .footer__inner {
+      grid-template-columns: 1fr 1fr;
+    }
+    .footer__brand {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .footer__logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    margin-bottom: 12px;
+  }
+
+  .footer__logo :global(svg) {
+    color: var(--yuzu);
+  }
+
+  .footer__brand p {
+    max-width: 38ch;
+  }
+
+  .footer__version {
+    color: var(--ink-faint);
+    margin-top: 14px;
+  }
+
+  .footer__col {
+    display: grid;
+    align-content: start;
+    gap: 7px;
+  }
+
+  .footer__col h2 {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 4px;
+    font-weight: 700;
+  }
+
+  .footer__col a {
+    font-size: 0.88rem;
+    color: var(--ink-soft);
+    text-decoration: none;
+    width: fit-content;
+  }
+
+  .footer__col a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
+  .footer__base {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 40px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline);
+  }
+</style>

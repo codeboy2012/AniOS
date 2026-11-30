@@ -1,4 +1,8 @@
-# Ani TV companion
+# Ani TV companion (legacy v1.2)
+
+This is the preserved v1.2 Apple TV companion. It is not an AniOS target and
+AniOS 2.x does not build for tvOS. See the
+[platform matrix](../docs/platform-support/PLATFORM-MATRIX.md).
 
 The Apple TV app displays a QR code for the Ani domain selected by the Apple TV's region setting: US uses `ani.pm`, New Zealand `ani.nz`, British Virgin Islands `ani.vg`, Pakistan `anipm.pk`, and other regions default to `anipm.pk`. The QR destination does not change as a network fallback.
 
@@ -16,4 +20,4 @@ xcodebuild -project tvOS/AniTV.xcodeproj -scheme AniTV -configuration Release \
 
 tvOS has no IPA sideload format, so the archive is the distribution artifact. The bundle identifier is still the template value `com.example.anitv`.
 
-Open `AniTV.xcodeproj` in Xcode. Set a unique bundle identifier and signing team before installing on Apple TV. The tvOS SDK/runtime must be installed in Xcode to build and run it.
+Open `tvOS/AniTV.xcodeproj` in Xcode. Set a unique bundle identifier and signing team before installing on Apple TV. The tvOS SDK/runtime must be installed in Xcode to build and run it. Full commands are in [Building](../docs/development/BUILDING.md).

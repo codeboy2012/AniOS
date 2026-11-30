@@ -72,7 +72,7 @@ struct AniWebView: UIViewRepresentable {
     /// iOS 26 WebKit installs a Screen Time webpage controller for every web view and
     /// suppresses its web-usage recording only for non-persistent stores, so such a
     /// change would not attribute browsing to Ani — it would suppress the record and
-    /// log the user out. Attribution is Apple's; see `docs/SCREEN-TIME-ATTRIBUTION.md`.
+    /// log the user out. Attribution is Apple's; see `docs/platform-support/SCREEN-TIME-ATTRIBUTION.md`.
     static func makeConfiguration() -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true

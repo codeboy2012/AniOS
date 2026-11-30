@@ -1,0 +1,110 @@
+---
+import DocShell from "../components/DocShell.astro";
+import { SITE } from "../data/site";
+import { beta, stable } from "../data/releases";
+
+const updated = "26 November 2026";
+const appliesTo = stable && beta ? `AniOS Stable ${stable.version} and AniOS Pre-Release ${beta.version}` : "AniOS";
+---
+
+<DocShell
+  title="Privacy"
+  description="AniOS privacy policy: the website is static with no analytics, cookies or accounts; the app stores its library locally and sends no usage data to the developer."
+  path="/privacy/"
+  heading="Privacy"
+  lede="This policy covers the AniOS website and the AniOS application. It is short because neither one collects personal data for the developer."
+  meta={`Effective ${updated} · applies to ${appliesTo} and this website`}
+>
+  <h2>The short version</h2>
+  <ul>
+    <li>The website is static. No analytics, no cookies, no fingerprinting, no account.</li>
+    <li>The app has no AniOS account and sends no usage data to the developer.</li>
+    <li>Your library, list and progress are stored on your device.</li>
+    <li>Ani.pm and your sideloading tool are separate services with their own policies.</li>
+  </ul>
+
+  <h2>This website</h2>
+  <p>
+    The site is generated as static files and served by a static host. It does not set cookies, run
+    analytics, load third-party fonts or embed social widgets. No form on this site asks for personal
+    data, and there is no login.
+  </p>
+  <p>
+    Like any web server, the hosting provider may process standard request data (IP address, user
+    agent, requested path, timestamp) to deliver the site and protect it from abuse. That processing
+    is governed by the host’s policy, not by code in this repository. Server logs are not used by
+    AniOS for profiling and are not combined with app data.
+  </p>
+  <p>
+    Downloading an IPA or DMG is a normal file request. The site does not count downloads, assign a
+    visitor identifier or correlate a download with an app installation.
+  </p>
+
+  <h2>The AniOS app</h2>
+  <p>
+    AniOS has no account system, no analytics SDK, no crash reporter owned by the developer and no
+    advertising identifier. It does not transmit your library, viewing history or settings to the
+    developer.
+  </p>
+  <h3>Stored on your device</h3>
+  <ul>
+    <li>Your list, continue-watching progress, history and preferences.</li>
+    <li>Any Ani.pm session handled by the embedded player, in the app’s own storage.</li>
+    <li>Cached catalogue responses needed to show the interface.</li>
+  </ul>
+  <p>
+    Removing the app removes this local data. There is no AniOS cloud backup and no cross-device
+    sync. Device backups made by you (iCloud or Finder) are controlled by iOS and your Apple ID, not
+    by AniOS.
+  </p>
+  <p>
+    AniOS Stable and AniOS Pre-Release use different bundle identifiers, so iOS gives each its own
+    sandbox. Installing or removing one channel does not move, read or delete the other channel’s
+    library, progress or settings.
+  </p>
+
+  <h2>Third parties</h2>
+  <ul>
+    <li>
+      <strong>Ani.pm.</strong> The app requests catalogue pages, artwork and the embedded player from
+      Ani.pm. Those requests are visible to Ani.pm under its own privacy policy, including your IP
+      address and any Ani.pm session you use.
+    </li>
+    <li>
+      <strong>Your sideloader.</strong> AltStore, SideStore, LiveContainer and similar tools sign and
+      install apps with your Apple ID. They operate independently of AniOS and have their own
+      policies; this site does not receive anything from them.
+    </li>
+    <li>
+      <strong>The static host.</strong> Serves this website and the release files, as described above.
+    </li>
+  </ul>
+
+  <h2>What AniOS never asks for</h2>
+  <p>
+    The website does not ask for your Ani.pm password, your Apple ID or an app-specific password.
+    Sideloading tools may ask for your Apple ID themselves in order to sign apps; that exchange
+    happens between you and the tool, not through this website. Anyone asking for those credentials
+    through an AniOS page or issue thread is not acting for this project.
+  </p>
+
+  <h2>Children</h2>
+  <p>
+    AniOS is a general-audience client for a third-party catalogue. It does not knowingly collect
+    information from anyone, including children. Content availability and age suitability are
+    determined by Ani.pm.
+  </p>
+
+  <h2>Changes</h2>
+  <p>
+    If this policy changes, the effective date above changes with it and the new text is published
+    here. Because the site stores no visitor data, there is no mailing list to notify.
+  </p>
+
+  <h2>Contact</h2>
+  <p>
+    Questions about this policy can be opened as an issue at
+    <a href={SITE.issues} rel="noopener">{SITE.issues.replace("https://", "")}</a>. Do not include
+    personal data or credentials in a public issue.
+  </p>
+</DocShell>

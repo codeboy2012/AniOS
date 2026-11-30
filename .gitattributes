@@ -1,0 +1,49 @@
+# Normalize text files to LF in the repository and on checkout.
+* text=auto eol=lf
+
+*.swift text
+*.m text
+*.mm text
+*.h text
+*.c text
+*.cpp text
+*.kt text
+*.kts text
+*.java text
+*.gradle text
+*.plist text
+*.pbxproj text
+*.xcconfig text
+*.md text
+*.txt text
+*.json text
+*.yml text
+*.yaml text
+*.xml text
+*.html text
+*.css text
+*.js text
+*.mjs text
+*.cjs text
+*.ts text
+*.astro text
+*.sh text eol=lf
+*.py text eol=lf
+
+# Binary assets and release artifacts.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.ipa binary
+*.dmg binary
+*.xcarchive binary
+*.xcresult binary
+

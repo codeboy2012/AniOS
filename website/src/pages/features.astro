@@ -1,0 +1,561 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHero from "../components/PageHero.astro";
+import FeatureIcon from "../components/FeatureIcon.astro";
+import { url } from "../data/site";
+---
+
+<Base
+  title="Features"
+  description="What AniOS does: native SwiftUI navigation, a resume-aware player, a device-local library, search and discovery, typed settings domains and no account or analytics."
+>
+  <PageHero
+    eyebrow="Features"
+    title="Fewer layers between you and the next episode."
+    lede="AniOS is not a browser with a native frame. Navigation, search, the library and settings are SwiftUI; only the video itself comes from Ani.pm’s player."
+    meta={`iOS ${17}+ · iPadOS · macOS 14+ · no account · no analytics`}
+  >
+    <nav class="jump" aria-label="Feature sections">
+      <a href="#playback">Playback</a>
+      <a href="#library">Library</a>
+      <a href="#discovery">Discovery</a>
+      <a href="#settings">Settings</a>
+      <a href="#design">Design</a>
+      <a href="#limits">Limits</a>
+    </nav>
+  </PageHero>
+
+  <section class="section" id="playback">
+    <div class="wrap split">
+      <div class="split__copy">
+        <p class="eyebrow">01 / Playback</p>
+        <h2>The player is part of the app.</h2>
+        <p class="lede">
+          Playback still comes from Ani.pm’s web player — that is where the streams live. What AniOS
+          adds is the shell around it: a stable entry point, episode context and a resume position
+          that survives the trip.
+        </p>
+        <ul class="checks">
+          <li><strong>Resume where you stopped.</strong> Position is written to your local library and restored on return.</li>
+          <li><strong>Episode switching in place.</strong> Next and previous stay inside the player instead of bouncing back to the title page.</li>
+          <li><strong>Full-screen, handled.</strong> Rotation, safe areas and the home indicator are managed by the native container.</li>
+          <li><strong>Recovery, not a black frame.</strong> When the embed fails, AniOS offers a retry and keeps your position.</li>
+        </ul>
+        <p class="small">
+          AniOS does not host, transcode or proxy video. If Ani.pm is unreachable, playback is
+          unreachable; the rest of the app still opens.
+        </p>
+      </div>
+      <div class="split__art">
+        <div class="art-card">
+          <div class="art-card__bar"><span class="dot"></span><span class="mono">Player · native shell</span></div>
+          <div class="player-mock" aria-hidden="true">
+            <div class="player-mock__frame">
+              <span class="player-mock__badge">EP 1072</span>
+              <span class="player-mock__title">One Piece</span>
+              <div class="player-mock__controls">
+                <span class="player-mock__play">▶</span>
+                <span class="player-mock__track"><i style="width:38%"></i></span>
+                <span class="mono">12:04 / 24:00</span>
+              </div>
+            </div>
+          </div>
+          <dl class="art-card__meta">
+            <div><dt>Resume</dt><dd>per title</dd></div>
+            <div><dt>Episodes</dt><dd>in place</dd></div>
+            <div><dt>Source</dt><dd>Ani.pm embed</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight band" id="library">
+    <div class="wrap split split--reverse">
+      <div class="split__copy">
+        <p class="eyebrow">02 / Library</p>
+        <h2>Your list stays on your device.</h2>
+        <p class="lede">
+          There is no AniOS account and no AniOS sync service. Continue watching, your list and
+          history are local records, which is why they work without a login and why they do not
+          follow you to another device.
+        </p>
+        <ul class="checks">
+          <li><strong>Separate shelves.</strong> Continue watching, list and history are distinct, countable collections.</li>
+          <li><strong>Local by design.</strong> Removing the app removes its library. Nothing is silently uploaded.</li>
+          <li><strong>No fake sync.</strong> The interface does not promise cross-device progress it cannot deliver.</li>
+        </ul>
+      </div>
+      <div class="split__art">
+        <div class="shot-inline">
+          <img src="/screenshots/iphone-home.jpg" alt="The Continue watching shelf in AniOS on iPhone." width={690} height={1500} loading="lazy" decoding="async" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="discovery">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">03 / Discovery</p>
+        <h2>One card language, everywhere.</h2>
+        <p class="lede">
+          Featured titles, search results and genre shelves use the same artwork, rating and
+          synopsis treatment, so a title does not change shape when you move between sections.
+        </p>
+      </div>
+      <div class="grid grid--3">
+        <article class="card icon-card">
+          <span class="icon-card__icon"><FeatureIcon name="search" /></span>
+          <h3>Search that opens titles</h3>
+          <p>Results are tappable cards with enough context to choose, not a list of links out to a browser.</p>
+        </article>
+        <article class="card icon-card">
+          <span class="icon-card__icon"><FeatureIcon name="library" /></span>
+          <h3>Shelves with edges</h3>
+          <p>Continue watching and the rest of your list are separate rows with counts, not one infinite feed.</p>
+        </article>
+        <article class="card icon-card">
+          <span class="icon-card__icon"><FeatureIcon name="device" /></span>
+          <h3>Layouts that adapt</h3>
+          <p>The iPad keeps the top navigation but reflows the featured area; the Mac window resizes without a separate UI.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--tight band" id="settings">
+    <div class="wrap split">
+      <div class="split__copy">
+        <p class="eyebrow">04 / Settings</p>
+        <h2>Every switch belongs somewhere.</h2>
+        <p class="lede">
+          The 2.0 settings surface is organised into typed domains rather than a single list. Options
+          that depend on an unavailable account say so, instead of failing when tapped.
+        </p>
+        <ul class="checks">
+          <li><strong>Account-unavailable states.</strong> Features that need a signed-in Ani.pm session explain the requirement.</li>
+          <li><strong>Searchable options.</strong> Find a setting by name without remembering which section owns it.</li>
+          <li><strong>Domain boundaries.</strong> Playback, library, appearance and network settings are separate concerns.</li>
+        </ul>
+      </div>
+      <div class="split__art">
+        <div class="settings-list" aria-hidden="true">
+          <div class="settings-list__row"><span>Appearance</span><span class="mono">System</span></div>
+          <div class="settings-list__row"><span>Playback quality</span><span class="mono">Auto</span></div>
+          <div class="settings-list__row"><span>Resume playback</span><span class="mono">On</span></div>
+          <div class="settings-list__row"><span>Library storage</span><span class="mono">On device</span></div>
+          <div class="settings-list__row"><span>Ani.pm account</span><span class="mono">Optional</span></div>
+          <div class="settings-list__row"><span>Analytics</span><span class="mono">None</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="design">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">05 / Design</p>
+        <h2>Ink, bone and one loud accent.</h2>
+        <p class="lede">
+          AniOS uses a dark ink canvas, warm bone surfaces and yuzu lime for the one action that
+          matters. The navigation is a floating glass bar, not a system tab bar stretched across the
+          screen.
+        </p>
+      </div>
+      <div class="palette">
+        <div class="swatch" style="--swatch:#08090c">
+          <span class="mono">#08090C</span><strong>Ink</strong><small>Canvas, player, chrome</small>
+        </div>
+        <div class="swatch" style="--swatch:#f5f3ec">
+          <span class="mono">#F5F3EC</span><strong>Bone</strong><small>Light surfaces, text</small>
+        </div>
+        <div class="swatch" style="--swatch:#c8ff4d">
+          <span class="mono">#C8FF4D</span><strong>Yuzu</strong><small>Primary action, focus</small>
+        </div>
+        <div class="swatch" style="--swatch:#7fd8ff">
+          <span class="mono">#7FD8FF</span><strong>Iris</strong><small>Secondary highlight</small>
+        </div>
+      </div>
+      <p class="small palette-note">
+        The website uses the same tokens, with a light and dark treatment. Motion is limited to
+        short transforms and respects <code>prefers-reduced-motion</code>.
+      </p>
+    </div>
+  </section>
+
+  <section class="section section--tight band" id="limits">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">06 / Limits</p>
+        <h2>What AniOS does not do.</h2>
+        <p class="lede">The honest list matters as much as the feature list.</p>
+      </div>
+      <div class="limits">
+        <div><h3>No offline downloads</h3><p>Streams come from Ani.pm’s embed. AniOS does not cache video for offline viewing.</p></div>
+        <div><h3>No App Store build</h3><p>There is no App Store or TestFlight listing. iOS distribution is an unsigned IPA for sideloading.</p></div>
+        <div><h3>No cross-device sync</h3><p>The library is local. There is no AniOS account to sync it, by design.</p></div>
+        <div><h3>No native Android</h3><p>The repository’s Android APK is an older v1.2 wrapper, not an AniOS port. The same applies to the tvOS app.</p></div>
+        <div><h3>No background updates</h3><p>A source refresh can discover a new version, but the sideloader and iOS decide whether to install it.</p></div>
+        <div><h3>No signed build here</h3><p>Every IPA on this site is unsigned. Your sideloader signs it with your own certificate.</p></div>
+      </div>
+      <p class="small" style="margin-top:20px">
+        See <a href="/docs/faq/">the FAQ</a> or <a href={url("/docs/sideloading/")}>sideloading details</a> for the consequences.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .jump {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 26px;
+  }
+
+  .jump a {
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--hairline);
+    font-size: 0.8rem;
+    text-decoration: none;
+    color: var(--ink-soft);
+    background: color-mix(in srgb, var(--surface-solid) 60%, transparent);
+  }
+
+  .jump a:hover {
+    color: var(--ink);
+    border-color: var(--ink-faint);
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+    gap: clamp(28px, 5vw, 72px);
+    align-items: center;
+  }
+
+  .split--reverse .split__copy {
+    order: 2;
+  }
+
+  .split__copy h2 {
+    margin-bottom: 18px;
+  }
+
+  .checks {
+    list-style: none;
+    padding: 0;
+    margin: 24px 0;
+    display: grid;
+    gap: 12px;
+  }
+
+  .checks li {
+    position: relative;
+    padding-left: 24px;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+
+  .checks li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.45em;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--yuzu);
+  }
+
+  .checks strong {
+    color: var(--ink);
+  }
+
+  .band {
+    background: color-mix(in srgb, var(--surface-solid) 40%, var(--bone));
+    border-block: 1px solid var(--hairline);
+  }
+
+  .art-card {
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    background: #0b0d11;
+    color: #f2f3ee;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+
+  .art-card__bar {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    color: rgba(242, 243, 238, 0.6);
+  }
+
+  .art-card__bar .dot {
+    background: var(--yuzu);
+  }
+
+  .player-mock {
+    padding: 18px;
+  }
+
+  .player-mock__frame {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    border-radius: 12px;
+    background:
+      radial-gradient(90% 120% at 20% 0%, rgba(200, 255, 77, 0.22), transparent 60%),
+      radial-gradient(80% 100% at 90% 20%, rgba(127, 216, 255, 0.18), transparent 60%),
+      linear-gradient(160deg, #161a21, #090b0e);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px;
+  }
+
+  .player-mock__badge {
+    align-self: start;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    padding: 3px 7px;
+    border-radius: 5px;
+    background: rgba(200, 255, 77, 0.16);
+    color: var(--yuzu);
+  }
+
+  .player-mock__title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .player-mock__controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: rgba(242, 243, 238, 0.65);
+  }
+
+  .player-mock__play {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--yuzu);
+    color: #0a0c08;
+    font-size: 10px;
+  }
+
+  .player-mock__track {
+    flex: 1;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+  }
+
+  .player-mock__track i {
+    display: block;
+    height: 100%;
+    background: var(--yuzu);
+  }
+
+  .player-mock__controls .mono {
+    font-size: 9px;
+  }
+
+  .art-card__meta {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 0;
+    padding: 0 18px 18px;
+  }
+
+  .art-card__meta div {
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .art-card__meta dt {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(242, 243, 238, 0.5);
+  }
+
+  .art-card__meta dd {
+    margin: 2px 0 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .shot-inline {
+    max-width: 300px;
+    margin-inline: auto;
+    border-radius: 24px;
+    overflow: hidden;
+    border: 1px solid var(--hairline);
+    box-shadow: var(--shadow);
+  }
+
+  .icon-card {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+  }
+
+  .icon-card__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: var(--yuzu-soft);
+    border: 1px solid color-mix(in srgb, var(--yuzu) 35%, transparent);
+  }
+
+  .icon-card h3 {
+    font-size: 1.08rem;
+  }
+
+  .icon-card p {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--ink-soft);
+  }
+
+  .settings-list {
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface-solid);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .settings-list__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--hairline);
+    font-size: 0.9rem;
+  }
+
+  .settings-list__row:last-child {
+    border-bottom: 0;
+  }
+
+  .settings-list__row .mono {
+    color: var(--ink-faint);
+    font-size: 0.72rem;
+  }
+
+  .palette {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .swatch {
+    display: grid;
+    gap: 3px;
+    align-content: end;
+    min-height: 180px;
+    padding: 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--hairline);
+    background: var(--swatch);
+    color: #f2f3ee;
+    position: relative;
+  }
+
+  .swatch[style*="#f5f3ec"] {
+    color: #111318;
+  }
+
+  .swatch .mono {
+    font-size: 9px;
+    opacity: 0.65;
+    position: absolute;
+    top: 14px;
+    left: 16px;
+  }
+
+  .swatch strong {
+    font-size: 1rem;
+  }
+
+  .swatch small {
+    font-size: 0.72rem;
+    opacity: 0.7;
+  }
+
+  .palette-note {
+    margin-top: 14px;
+  }
+
+  .limits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--hairline);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .limits > div {
+    background: var(--surface-solid);
+    padding: 20px;
+  }
+
+  .limits h3 {
+    font-size: 1rem;
+    margin-bottom: 6px;
+  }
+
+  .limits p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+
+  @media (max-width: 900px) {
+    .split,
+    .split--reverse .split__copy {
+      grid-template-columns: 1fr;
+      order: initial;
+    }
+    .palette {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .limits {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .palette,
+    .limits {
+      grid-template-columns: 1fr;
+    }
+    .swatch {
+      min-height: 120px;
+    }
+  }
+</style>

@@ -1,121 +1,105 @@
-# Ani apps
+# AniOS
 
-This repository contains separate app projects for iPhone/iPad, Android, and Apple TV.
+AniOS is a native SwiftUI client for [Ani.pm](https://ani.pm) on iPhone, iPad and
+Mac. Browsing, search, discovery, details, favourites, history and settings are
+native; only video uses Ani.pm's official web player. It is an independent
+project and is not affiliated with Ani.pm.
 
-## Screenshots
+- **iPhone and iPad:** iOS 17 or later, one universal app.
+- **Mac:** macOS 14 or later, Universal 2 (`arm64` + `x86_64`), no Catalyst.
+- **No account, analytics, telemetry or third-party runtime SDKs.**
+- **Two installable channels:** Stable (`com.anipm.anios`) and Pre-Release
+  (`com.anipm.anios.beta`), with separate data.
 
-Screenshots below are grouped by app version. Open a section to see the phone, tablet, and TV layouts.
+The repository also preserves the earlier v1.2 iOS wrapper, Android app and
+Apple TV companion. Those are separate legacy projects, not AniOS builds.
 
-<details>
-<summary>iOS · v1.2 · native error screen in light and dark</summary>
+## Install
 
-The screen shown when Ani cannot be reached. It explains the likely reason, offers steps, keeps the domain announcement, counts down to the automatic retry and hides technical detail behind a disclosure.
+AniOS is distributed as an **unsigned IPA**. AltStore, SideStore or LiveContainer
+signs it with your own Apple ID. There is no App Store or TestFlight build.
 
-### iPhone, light appearance
+The permanent source is designed to list both channels:
 
-![Ani error screen on iPhone in light appearance](docs/screenshots/v1.2/iphone-offline-light.png)
+| Source | URL |
+| --- | --- |
+| AltStore / LiveContainer | `https://codeboy2012.github.io/AniOS/apps.json` |
+| SideStore | `https://codeboy2012.github.io/AniOS/apps-sidestore.json` |
 
-### iPhone, dark appearance
+> GitHub Pages is not enabled yet, so those URLs are not live. The website
+> source and release workflows are in [`website/`](website/README.md). Local
+> installation from a built IPA is documented in
+> [`docs/distribution/SIDELOADING.md`](docs/distribution/SIDELOADING.md).
 
-![Ani error screen on iPhone in dark appearance](docs/screenshots/v1.2/iphone-offline-dark.png)
+The macOS DMG is ad-hoc signed and not notarised; Gatekeeper asks for
+confirmation on first launch. Physical-device and sideloader installation have
+not been verified in this environment.
 
-</details>
+## Build from source
 
-<details>
-<summary>Apple apps · v1.1 · iOS/iPadOS 26.3 and tvOS 26.2</summary>
+Requirements: Xcode 16 or later with the iOS 17+ and macOS 14+ SDKs, Python 3
+for the project generator, and Node 20+ only for the website.
 
-### iPhone
-
-![Ani on iPhone, iOS 26.3](docs/screenshots/v1.1/iphone-ios-26.3.png)
-
-### iPad
-
-![Ani on iPad, iPadOS 26.3](docs/screenshots/v1.1/ipad-ipados-26.3.png)
-
-### Apple TV
-
-![Ani Apple TV companion, tvOS 26.2](docs/screenshots/v1.1/apple-tv-tvos-26.2.png)
-
-</details>
-
-<details>
-<summary>Android · v1.0</summary>
-
-Phone, tablet, and TV screenshots will be added after the Android SDK setup is completed.
-
-</details>
-
-## Projects
-
-| Folder | Project | Notes |
-| --- | --- | --- |
-| `AniApp.xcodeproj` and `AniApp/` | iOS app (1.2) | Open `AniApp.xcodeproj` in Xcode. Builds an unsigned IPA only after signing settings are configured. See `ANI-WRAPPER-README.md` and `tools/local-test-server.py` for the error-handling tests, and `docs/SCREEN-TIME-ATTRIBUTION.md` for how iOS attributes the embedded website in Screen Time. |
-| `Android/AniAndroid/` | Android app | Open this folder in Android Studio. Uses Android WebView and needs an Android SDK installed. |
-| `tvOS/AniTV.xcodeproj/` | Apple TV companion | A QR and AirPlay companion. tvOS does not support WKWebView, so it cannot directly show Ani.pm as a web wrapper. |
-
-Ani’s primary domain is `anipm.pk`. The iOS app starts there, tries Ani’s other live domains (`ani.nz`, `ani.vg`, `ani.pm`) if a page cannot be loaded, and only accepts a page when the final HTTP response is 200. When Ani cannot be shown it explains the likely reason, follows the system light/dark appearance, retries every five seconds and offers its own domain announcement. It uses uBlock Origin Lite on supported iOS versions and a host-scoped built-in ad blocker on older versions, plus WebKit CSS hiding for intrusive banners. The iOS app also opts in to Apple's App-Bound Domains, so WebKit itself refuses a top-level navigation to any host outside `anipm.pk`, `ani.nz`, `ani.vg` and `ani.pm`; outside links open in the browser instead. That is a WebKit privacy and navigation restriction, not a Screen Time bypass. The Android app blocks Ani’s observed popup script and tap-blocking layer. The Apple TV companion shows a QR code for opening Ani on an iPhone/iPad and then using AirPlay.
-
-## Requirements
-
-- Xcode with iOS and tvOS SDKs for the Apple projects.
-- Android Studio or a compatible JDK, Gradle, and Android SDK for the Android project.
-
-Set your own bundle/application identifiers and signing settings before distributing builds. Build outputs, local Xcode settings, Android SDK paths, signing keys, and generated packages are excluded from Git.
-
-## Building
-
-Build the iOS app for the Simulator (no signing needed):
-
-```sh
-xcodebuild -project AniApp.xcodeproj -scheme Ani -configuration Debug \
+```bash
+# iOS/iPadOS simulator
+xcodebuild -project AniOS/AniOS.xcodeproj -scheme AniOS -configuration Debug \
   -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-  -derivedDataPath build-ios CODE_SIGNING_ALLOWED=NO build
+  -derivedDataPath AniOS/build CODE_SIGNING_ALLOWED=NO build
+
+# macOS Universal 2
+xcodebuild -project AniOS/AniOS.xcodeproj -scheme AniOS -configuration Release \
+  -sdk macosx -derivedDataPath AniOS/build-mac \
+  ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+
+# Unsigned device IPAs
+./AniOS/tools/make_ipa.sh stable
+./AniOS/tools/make_ipa.sh beta
+
+# Tests
+xcodebuild test -project AniOS/AniOS.xcodeproj -scheme AniOS \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -derivedDataPath AniOS/build CODE_SIGNING_ALLOWED=NO
 ```
 
-Build an unsigned Release app for a device:
+See [`docs/development/BUILDING.md`](docs/development/BUILDING.md) and
+[`docs/development/TESTING.md`](docs/development/TESTING.md) for the full matrix,
+including Android, tvOS, DMG and website commands. After adding or removing a
+Swift file, regenerate the Xcode project with
+`python3 AniOS/tools/generate_xcodeproj.py`; do not hand-edit the generated
+project.
 
-```sh
-xcodebuild -project AniApp.xcodeproj -scheme Ani -configuration Release \
-  -sdk iphoneos -derivedDataPath build-ios-release \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-```
+## Repository map
 
-Build the Apple TV companion:
+| Path | Purpose |
+| --- | --- |
+| `AniOS/` | Current SwiftUI app, tests, generated project, branding and build tools |
+| `website/` | Official Astro site, release data, manifests and validation |
+| `docs/` | Architecture, development, distribution, licensing, platform and release documentation |
+| `Android/AniAndroid/` | Legacy v1.2 Android WebView app |
+| `tvOS/` | Legacy v1.2 Apple TV companion |
+| `legacy/ios-v1.2/` | Legacy v1.2 iOS wrapper and local test server |
+| `ThirdParty/uBlockOrigin/` | GPL-3.0-or-later notices and corresponding source for the legacy wrapper |
 
-```sh
-xcodebuild -project tvOS/AniTV.xcodeproj -scheme AniTV -configuration Debug \
-  -sdk appletvsimulator -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
-  -derivedDataPath build-tv CODE_SIGNING_ALLOWED=NO build
-```
+Start at [`docs/README.md`](docs/README.md) for the documentation index, or read
+the app-specific [`AniOS/README.md`](AniOS/README.md) and
+[`website/README.md`](website/README.md).
 
-Build the Android app from `Android/AniAndroid/` with JDK 17 or newer and an Android SDK that includes `platforms;android-36` (the project sets `compileSdk = 36` and `targetSdk = 35`):
+## License
 
-```sh
-./gradlew assembleDebug
-```
+Original AniOS source code is released under the [MIT License](LICENSE).
+Copyright © 2026 codeboy2012.
 
-`Ani-unsigned.ipa` in the project root is a local, reproducible output of the Release build; it is excluded from Git by the `*.ipa` rule.
+The MIT License does **not** cover Ani.pm branding, catalogue data, anime
+artwork, the provider player, third-party libraries, or the bundled uBlock
+Origin Lite materials. Those remain under their own terms. Read
+[`docs/licensing/LICENSE-AUDIT.md`](docs/licensing/LICENSE-AUDIT.md) before
+redistributing assets or builds. AniOS is not affiliated with or endorsed by
+Ani.pm.
 
-## Status
+## Contributing
 
-| Platform | Project | Version | Verified build |
-| --- | --- | --- | --- |
-| iOS | `AniApp.xcodeproj` | 1.2 (7) | Unsigned Release build for device (`arm64`, platform IOS) and Debug for the iOS Simulator, both built with Xcode on 2026-11-26. Exercised on the iOS 26.3 and iOS 17.5 simulators. |
-| tvOS | `tvOS/AniTV.xcodeproj` | 1.2 (4) | Unsigned Release archive for Apple TV (`arm64`, platform TVOS) and Debug for the tvOS Simulator, both built with Xcode on 2026-11-26. |
-| Android | `Android/AniAndroid/` | 1.2 (versionCode 2) | `./gradlew clean :app:assembleRelease` produced an unsigned release APK on 2026-11-26 with JDK 25, Gradle 9.6.0, AGP 9.5.3, compileSdk 36, targetSdk 35 and minSdk 26. Not installed on a device or emulator. |
-
-## Releases
-
-The current stable release is **1.2**. Its GitHub release carries unsigned artifacts for all three platforms:
-
-| Platform | Artifact | Version | Build |
-| --- | --- | --- | --- |
-| Android | `Ani-1.2-android-release-unsigned.apk` | 1.2 | versionCode 2 |
-| iOS | `Ani-1.2-ios-unsigned.ipa` | 1.2 | 7 |
-| tvOS | `AniTV-1.2-tvos-unsigned.xcarchive.zip` | 1.2 | 4 |
-
-None of the artifacts is signed. Sign the APK with your own key before installing it, and sign the iOS IPA and tvOS archive with your own Apple identity; tvOS has no IPA format, so the companion ships as a zipped `.xcarchive`. Build commands, checksums and verification results are in [`docs/RELEASE-1.2.md`](docs/RELEASE-1.2.md).
-
-## Third-party notices
-
-The iOS project bundles uBlock Origin Lite. Its GPL-3.0-or-later license and corresponding source materials are in `ThirdParty/uBlockOrigin/`.
+Bug reports should include the channel, version and build, device, OS version,
+and reproduction steps. Code, documentation and website contributions are
+welcome; read [`CONTRIBUTING.md`](CONTRIBUTING.md) first. Participation is
+governed by the [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Security issues go
+through [`SECURITY.md`](SECURITY.md), not public issues.
